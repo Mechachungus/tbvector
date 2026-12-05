@@ -1,0 +1,32 @@
+TBVector Transform Record (for Scene 2 TBVector - 3D Slicing.blend swap)
+====================================================================
+
+Scale applied: 0.0015 (1.5x real mm->m scale so device reads clearly on camera)
+World dims at 0.0015: ~0.266 m W x 0.449 m D x 0.190 m H
+
+Note on 90 deg X rotation:
+  In TBVector.blend, 'TBVector V2.2 with Suction Cup' has rot=(+90 deg, 0, 0),
+  which IS the upright wall/glass-mounted orientation matching TBVector - 3D Slicing.blend
+  and the reference images (cylinder vertical along Z, suction cup at back, front module facing out).
+
+Hierarchy in master.blend:
+  1) TBVector_Root:
+       location       = (-0.775505, -0.938874, 1.58)
+       rotation_euler = (0.0, 0.0, 2.75762)  (deg: (0.0, 0.0, 158.0))
+       scale          = (0.0015, 0.0015, 0.0015)
+  2) TBVector_Slicing_Origin (child of TBVector_Root):
+       location       = (420.18219, -259.767212, -76.6147)
+       rotation_euler = (0.0, 0.0, 0.0)
+       scale          = (1.0, 1.0, 1.0)
+  3) TBVector V2.2 with Suction Cup (child of TBVector_Slicing_Origin):
+       location       = (-377.897614, 23.4876, -7.0629)
+       rotation_euler = (1.570796, 0.0, 0.0)
+       scale          = (1.0, 1.0, 1.0)
+
+How to swap in Scene 2:
+  1. Append the pre-split/sliced objects from 'TBVector - 3D Slicing.blend'
+     (05 | ..., 06 | ..., 07 | ..., 08 | ..., Bodi utama, Papan Raspberry Pi, Rangkaian elektronik bawah)
+     into collection 'Scene2_Explainer'.
+  2. Parent them to 'TBVector_Slicing_Origin' keeping their original .blend locations/rotations
+     (Parent -> Object (Keep Transform) OFF, i.e., obj.parent = TBVector_Slicing_Origin).
+  3. Hide or key visibility off on 'TBVector V2.2 with Suction Cup' at the Scene 2 cut.

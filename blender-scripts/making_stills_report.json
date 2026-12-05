@@ -1,0 +1,57 @@
+{
+  "exploded_fallback": {
+    "path": "website/public/img/exploded-fallback.webp",
+    "bytes": 15780
+  },
+  "making_exploded": {
+    "path": "website/public/img/making/exploded.webp",
+    "bytes": 13898
+  },
+  "making_cross_section": {
+    "path": "website/public/img/making/cross-section.webp",
+    "bytes": 18820,
+    "camera": "Cam_Irisan_06",
+    "frame": 1082
+  },
+  "making_lighting_setup": {
+    "path": "website/public/img/making/lighting-setup.webp",
+    "bytes": 26760
+  },
+  "making_man_wireframe": {
+    "path": "website/public/img/making/man-wireframe.webp",
+    "bytes": 12584,
+    "poly_count": 784,
+    "bbox_min": [
+      -0.332,
+      -0.253,
+      0.019
+    ],
+    "bbox_max": [
+      0.464,
+      0.227,
+      1.963
+    ]
+  },
+  "making_device_wireframe": {
+    "path": "website/public/img/making/device-wireframe.webp",
+    "bytes": 37578,
+    "raw_part_polys": 193072,
+    "bbox_min": [
+      -0.0885,
+      -0.1347,
+      -0.2128
+    ],
+    "bbox_max": [
+      0.0885,
+      0.1347,
+      0.2128
+    ]
+  },
+  "making_rig": {
+    "status": "placeholder",
+    "reason": "Error: Cannot use OpenGL render in background mode (no opengl context)\n",
+    "placeholder_txt": "website/public/img/making/rig-placeholder.txt",
+    "placeholder_svg": "website/public/img/making/rig-placeholder.svg"
+  },
+  "total_seconds": 23.74
+}

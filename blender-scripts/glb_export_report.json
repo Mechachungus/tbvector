@@ -1,0 +1,357 @@
+{
+  "glb_path": "website/public/models/tbvector.glb",
+  "glb_size_bytes": 1323816,
+  "glb_size_mb": 1.262,
+  "total_polys_before": 334287,
+  "total_polys_after": 224002,
+  "material_count": 21,
+  "materials": [
+    "0,255,0",
+    "05 | Permukaan irisan",
+    "06 | Permukaan irisan",
+    "07 | Permukaan irisan",
+    "08 | Permukaan irisan",
+    "13,38,62",
+    "255,0,0",
+    "Mat_01_Housing_Black",
+    "Mat_02_Mid_Grey",
+    "Mat_03_Dark_Grey",
+    "Mat_04_Mid_Grey",
+    "Mat_05_Mid_Grey",
+    "Mat_06_White_Plastic",
+    "Mat_07_White_Plastic",
+    "Mat_08_Gold_Pins",
+    "Mat_09_PCB_Green",
+    "Mat_10_Dark_Grey",
+    "Mat_11_White_Plastic",
+    "Mat_12_Red_Accent",
+    "Mat_13_Red_Accent",
+    "Mat_14_White_Plastic"
+  ],
+  "preserved_present": [
+    "07 | Permukaan irisan",
+    "13,38,62",
+    "05 | Permukaan irisan",
+    "255,0,0",
+    "08 | Permukaan irisan",
+    "0,255,0",
+    "06 | Permukaan irisan"
+  ],
+  "nodes": [
+    {
+      "source": "05 | Lengan dan dudukan suction cup",
+      "node": "part_05_arm_mount",
+      "polys_before": 18944,
+      "polys_after": 14208,
+      "world_pos_blender_m": [
+        -0.0,
+        0.0596,
+        0.01344
+      ],
+      "gltf_pos_yup_m": [
+        -0.0,
+        0.01344,
+        -0.0596
+      ],
+      "dims_m": [
+        0.177,
+        0.18,
+        0.09996
+      ]
+    },
+    {
+      "source": "06 | Penutup atas",
+      "node": "part_06_top_cover",
+      "polys_before": 828,
+      "polys_after": 828,
+      "world_pos_blender_m": [
+        0.01458,
+        -0.0696,
+        0.01288
+      ],
+      "gltf_pos_yup_m": [
+        0.01458,
+        0.01288,
+        0.0696
+      ],
+      "dims_m": [
+        0.11492,
+        0.11496,
+        0.018
+      ]
+    },
+    {
+      "source": "Papan Raspberry Pi",
+      "node": "part_rpi",
+      "polys_before": 58757,
+      "polys_after": 52881,
+      "world_pos_blender_m": [
+        0.01407,
+        -0.07121,
+        -0.02843
+      ],
+      "gltf_pos_yup_m": [
+        0.01407,
+        -0.02843,
+        0.07121
+      ],
+      "dims_m": [
+        0.05842,
+        0.08915,
+        0.01922
+      ]
+    },
+    {
+      "source": "07 | Modul depan",
+      "node": "part_07_front_module",
+      "polys_before": 91766,
+      "polys_after": 50470,
+      "world_pos_blender_m": [
+        0.01454,
+        -0.13813,
+        -0.02719
+      ],
+      "gltf_pos_yup_m": [
+        0.01454,
+        -0.02719,
+        0.13813
+      ],
+      "dims_m": [
+        0.091,
+        0.01745,
+        0.028
+      ]
+    },
+    {
+      "source": "Rangkaian elektronik bawah",
+      "node": "part_electronics",
+      "polys_before": 19519,
+      "polys_after": 16591,
+      "world_pos_blender_m": [
+        0.01444,
+        -0.0696,
+        -0.05572
+      ],
+      "gltf_pos_yup_m": [
+        0.01444,
+        -0.05572,
+        0.0696
+      ],
+      "dims_m": [
+        0.06689,
+        0.06669,
+        0.0154
+      ]
+    },
+    {
+      "source": "Bodi utama",
+      "node": "part_body",
+      "polys_before": 2898,
+      "polys_after": 2898,
+      "world_pos_blender_m": [
+        0.01458,
+        -0.08087,
+        -0.02862
+      ],
+      "gltf_pos_yup_m": [
+        0.01458,
+        -0.02862,
+        0.08087
+      ],
+      "dims_m": [
+        0.11491,
+        0.13748,
+        0.065
+      ]
+    },
+    {
+      "source": "08 | Pelat bawah",
+      "node": "part_08_bottom_plate",
+      "polys_before": 360,
+      "polys_after": 360,
+      "world_pos_blender_m": [
+        0.01453,
+        -0.06958,
+        -0.05737
+      ],
+      "gltf_pos_yup_m": [
+        0.01453,
+        -0.05737,
+        0.06958
+      ],
+      "dims_m": [
+        0.06998,
+        0.06996,
+        0.0015
+      ]
+    },
+    {
+      "source": "05 | Sisi yang ditampilkan",
+      "node": "section_05_shown",
+      "polys_before": 10107,
+      "polys_after": 7437,
+      "world_pos_blender_m": [
+        -0.037,
+        0.0596,
+        0.01344
+      ],
+      "gltf_pos_yup_m": [
+        -0.037,
+        0.01344,
+        -0.0596
+      ],
+      "dims_m": [
+        0.103,
+        0.18,
+        0.09989
+      ]
+    },
+    {
+      "source": "05 | Sisi lepas",
+      "node": "section_05_removed",
+      "polys_before": 12140,
+      "polys_after": 8885,
+      "world_pos_blender_m": [
+        0.0515,
+        0.0596,
+        0.01344
+      ],
+      "gltf_pos_yup_m": [
+        0.0515,
+        0.01344,
+        -0.0596
+      ],
+      "dims_m": [
+        0.074,
+        0.18,
+        0.09996
+      ]
+    },
+    {
+      "source": "06 | Sisi yang ditampilkan",
+      "node": "section_06_shown",
+      "polys_before": 533,
+      "polys_after": 533,
+      "world_pos_blender_m": [
+        -0.01442,
+        -0.0696,
+        0.01285
+      ],
+      "gltf_pos_yup_m": [
+        -0.01442,
+        0.01285,
+        0.0696
+      ],
+      "dims_m": [
+        0.05691,
+        0.11496,
+        0.01795
+      ]
+    },
+    {
+      "source": "06 | Sisi lepas",
+      "node": "section_06_removed",
+      "polys_before": 605,
+      "polys_after": 605,
+      "world_pos_blender_m": [
+        0.04304,
+        -0.0696,
+        0.01288
+      ],
+      "gltf_pos_yup_m": [
+        0.04304,
+        0.01288,
+        0.0696
+      ],
+      "dims_m": [
+        0.05801,
+        0.1149,
+        0.018
+      ]
+    },
+    {
+      "source": "07 | Sisi yang ditampilkan",
+      "node": "section_07_shown",
+      "polys_before": 64620,
+      "polys_after": 32509,
+      "world_pos_blender_m": [
+        0.01454,
+        -0.13493,
+        -0.02719
+      ],
+      "gltf_pos_yup_m": [
+        0.01454,
+        -0.02719,
+        0.13493
+      ],
+      "dims_m": [
+        0.09066,
+        0.01106,
+        0.02766
+      ]
+    },
+    {
+      "source": "07 | Sisi lepas",
+      "node": "section_07_removed",
+      "polys_before": 29721,
+      "polys_after": 16603,
+      "world_pos_blender_m": [
+        0.01454,
+        -0.14366,
+        -0.02719
+      ],
+      "gltf_pos_yup_m": [
+        0.01454,
+        -0.02719,
+        0.14366
+      ],
+      "dims_m": [
+        0.091,
+        0.00639,
+        0.028
+      ]
+    },
+    {
+      "source": "08 | Sisi yang ditampilkan",
+      "node": "section_08_shown",
+      "polys_before": 19329,
+      "polys_after": 15559,
+      "world_pos_blender_m": [
+        0.00551,
+        -0.07714,
+        -0.02977
+      ],
+      "gltf_pos_yup_m": [
+        0.00551,
+        -0.02977,
+        0.07714
+      ],
+      "dims_m": [
+        0.09676,
+        0.13003,
+        0.0673
+      ]
+    },
+    {
+      "source": "08 | Sisi lepas",
+      "node": "section_08_removed",
+      "polys_before": 4160,
+      "polys_after": 3635,
+      "world_pos_blender_m": [
+        0.01879,
+        -0.08867,
+        -0.02862
+      ],
+      "gltf_pos_yup_m": [
+        0.01879,
+        -0.02862,
+        0.08867
+      ],
+      "dims_m": [
+        0.1065,
+        0.12186,
+        0.065
+      ]
+    }
+  ]
+}

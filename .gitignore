@@ -1,0 +1,59 @@
+# Allowlist-style .gitignore: ignore everything by default so large .blend/.obj/.fbx
+# sources, intermediate renders, node_modules, build outputs, and secrets cannot
+# be staged via `git add -A`.
+*
+
+# Root repository files
+!.gitignore
+!LICENSE
+!README.md
+!ASSETS.md
+!CONTRIBUTING.md
+
+# Reference diagrams & transform notes
+!docs/
+!docs/reference/
+!docs/reference/**
+
+# Path-independent Blender scripts & sanitized reports
+!blender-scripts/
+!blender-scripts/config.py
+!blender-scripts/*.py
+!blender-scripts/glb_export_report.json
+!blender-scripts/making_stills_report.json
+!blender-scripts/scene1_video_report.json
+!blender-scripts/exploded_compare_report.json
+!blender-scripts/slicing_inspection.json
+
+# Website workspace (explicit directory chain skips node_modules/, dist/, .vercel/)
+!website/
+!website/.gitignore
+!website/index.html
+!website/package.json
+!website/package-lock.json
+!website/tsconfig.json
+!website/vite.config.ts
+!website/vercel.json
+!website/README.md
+!website/public/
+!website/public/*/
+!website/public/*/*/
+!website/public/**
+!website/src/
+!website/src/*/
+!website/src/**
+
+# Strict exclusions inside un-ignored folders
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+website/node_modules/
+website/dist/
+website/.vercel/
+website/.env
+website/.env.*
+website/tsconfig.tsbuildinfo
+website/check-glb.html
+website/src/check-glb.js
+website/DEPLOY.md

@@ -1,0 +1,25 @@
+{
+  "mp4_path": "website/public/video/scene1.mp4",
+  "mp4_bytes": 437632,
+  "mp4_render_seconds": 132.69,
+  "poster_path": "website/public/video/scene1-poster.jpg",
+  "poster_bytes": 67640,
+  "webm_path": "website/public/video/scene1.webm",
+  "webm_bytes": 235587,
+  "webm_transcode_seconds": 8.45,
+  "frames": "1-236 + 1.5s tpad hold",
+  "markers": [
+    [
+      "Cam1_Wide",
+      1,
+      "Camera_1_Wide"
+    ],
+    [
+      "Cam2_Cough",
+      130,
+      "Camera_2_Cough"
+    ]
+  ],
+  "resolution": "1280x720",
+  "fps": 24
+}
