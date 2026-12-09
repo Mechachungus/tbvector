@@ -277,10 +277,9 @@ export function ScrollExplodeSection() {
                   Separation {Math.round(explodeProgress * 100)}%
                 </span>
               </div>
-              <h3 className="callout-title">Assembled → Exploded</h3>
+              <h3 className="callout-title">3D Slicing View</h3>
               <p className="callout-body">
-                The front display slides forward before lifting clear of the upper housing, keeping
-                every PCB, vent, and mount aligned without collision.
+                Full 3D slicing view to understand each layer of TBVector.
               </p>
             </aside>
           )}
