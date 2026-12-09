@@ -47,7 +47,7 @@ export const SITE_META = {
   navLinks: [
     { label: 'Overview', href: '#hero' },
     { label: 'Architecture', href: '#explode' },
-    { label: 'Demo Clip', href: '#demo' },
+    { label: '3D Demo', href: '#demo' },
     { label: 'How to Use', href: '#how-to-use' },
     { label: '3D Explorer', href: '#explorer' },
     { label: 'Use Cases', href: '#business' },
@@ -57,10 +57,10 @@ export const SITE_META = {
 };
 
 export const HERO_CONTENT = {
-  eyebrow: 'Computer Graphics Product Concept',
+  eyebrow: 'ITS Surabaya · Grafika Komputer 2026 · UMKM Partner: TBVector',
   headline: 'Detect coughs early, in the places people gather.',
   subline:
-    '[PLACEHOLDER: Brief value proposition introducing TBVector as a compact mounted sensor unit that detects cough sounds in shared indoor spaces.]',
+    'An AI-driven audio-visual screening unit from DnP Lab ITS that classifies TB-like coughs and localizes who coughed in under one second—without consumables, sputum, or cloud uploads.',
   scrollCue: 'Scroll to explore internal hardware',
   statusIdleLabel: 'Idle — Acoustic monitoring ready',
 };
@@ -218,14 +218,14 @@ export const CROSS_SECTIONS: SectionSpec[] = [
   },
 ];
 
-export const VIDEO_SECTION_CONTENT = {
-  eyebrow: 'Scene 1 — Walk-Up & Detection Sequence',
+export const DEMO_SECTION_CONTENT = {
+  eyebrow: 'Scene 1 — Interactive 3D Environment',
   title: 'See It in Action',
-  badge: 'Concept animation',
+  badge: 'Interactive Three.js simulation',
   caption:
-    'A focused 5.5-second clip from Scene 1: a visitor finishes approaching the partition, coughs beside TBVector, and triggers the detection indicator.',
+    'Explore the reception room in real time. Press Play to watch the visitor walk in and cough at the same mark, adjust TBVector placement relative to its 1 m × 90° (quarter-circle) detection cone, switch camera POVs, or tune clinic lighting.',
   transcript:
-    'Transcript: Mid-walk across a bright reception room, a visitor approaches a glass partition where TBVector is mounted. They pause and cough beside the unit as concentric acoustic rings travel toward the front display, the LED shifts from green to red, and a "Cough detected" indicator stays readable.',
+    'Interactive scene guide: A visitor walks across the reception lobby toward the glass triage partition and pauses to cough at 2.33 s. When TBVector is positioned and aimed so the visitor’s mouth falls within 1.0 m inside the 90° front cone (±45°), the front LED shifts from green to red and flags "Cough detected". Moving or rotating the device outside that 1 m quarter-circle misses the cough.',
 };
 
 export interface HowToStep {
@@ -294,49 +294,57 @@ export interface BusinessCard {
 }
 
 export const BUSINESS_CONTENT = {
-  eyebrow: 'Deployment Scenarios',
+  eyebrow: 'Deployment Scenarios · Real TBVector Context',
   title: 'Designed for Shared Indoor Environments',
   subtitle:
-    '[PLACEHOLDER: Frame TBVector as a non-intrusive acoustic screening aid for high-footfall public and clinical interiors.]',
-  flowTitle: 'Illustrative Alert Workflow',
+    'Indonesia recorded 1.09 million estimated TB cases in 2025 (~222,000 unrecorded). Passive on-device acoustic triage helps high-footfall venues identify suspected coughs early.',
+  flowTitle: 'Five-Stage Edge Detection Pipeline',
   flowSteps: [
-    { step: '01', label: 'Cough Sound', detail: '[PLACEHOLDER: Acoustic event near partition or desk]' },
-    { step: '02', label: 'TBVector Device', detail: '[PLACEHOLDER: On-device edge screening unit]' },
-    { step: '03', label: 'Visual / Desk Alert', detail: '[PLACEHOLDER: Front indicator & reception cue]' },
-    { step: '04', label: 'Staff Action', detail: '[PLACEHOLDER: Guided screening or mask offering]' },
+    { step: '01', label: '4-Mic Capture', detail: '4× INMP441 MEMS array (50 Hz–15 kHz) + OAK-D Lite camera with ESP32 sync' },
+    { step: '02', label: 'LSTM Cough AI', detail: 'Bandpass & MFCC features run on Raspberry Pi 5 (90.65% accuracy, <1 s)' },
+    { step: '03', label: 'DoA & Vision', detail: 'TDOA triangulation (87% DoA) + YOLOv10s pose lock onto the cougher' },
+    { step: '04', label: 'Staff Screening', detail: 'Flags triage alert on local nurse dashboard; zero raw audio/video uploaded' },
   ],
   cards: [
     {
       id: 'clinics',
       venue: 'Clinics & Hospitals',
-      problem: '[PLACEHOLDER: Crowded triage queues make early symptom spotting difficult for front-desk staff.]',
-      solution: '[PLACEHOLDER: Mounts directly on reception glass to surface timely screening cues at intake.]',
-      metricLabel: 'Intake Coverage',
-      metricValue: '[PLACEHOLDER]',
+      problem:
+        'Outpatient clinic waits average 3h 27m (exceeding Kemenkes’s 60-min standard), while a Semarang study reported 23.6% latent TB among 195 screened staff.',
+      solution:
+        'Mounts on reception glass or walls to screen waiting rooms passively before undiagnosed patients expose others in crowded queues.',
+      metricLabel: 'Validation Stage',
+      metricValue: 'TRL 6 -> 7 (RSUA)',
     },
     {
       id: 'schools',
       venue: 'Schools & Campuses',
-      problem: '[PLACEHOLDER: Shared lecture halls and infirmaries see dense seasonal foot traffic.]',
-      solution: '[PLACEHOLDER: Compact suction mount fits nurse stations and entry checkpoints without remodeling.]',
-      metricLabel: 'Deployment Footprint',
-      metricValue: '[PLACEHOLDER]',
+      problem:
+        'Untreated active TB carries a 62-day median diagnostic delay (30 days before care), infecting 10–15 close contacts per year indoors.',
+      solution:
+        'Suction-cup point-of-care stations screen students or visitors in under 60 seconds with zero sputum collection, lab reagents, or disposables.',
+      metricLabel: 'Edge Inference',
+      metricValue: '< 1 s / cough',
     },
     {
       id: 'offices',
-      venue: 'Offices & Workplaces',
-      problem: '[PLACEHOLDER: Open-plan lobbies and meeting rooms benefit from low-friction wellness prompts.]',
-      solution: '[PLACEHOLDER: Blends into glass partitions with a calm idle LED and non-disruptive indicator.]',
-      metricLabel: 'Unit Volume',
-      metricValue: '[PLACEHOLDER]',
+      venue: 'Factories & Workplaces',
+      problem:
+        'Portable X-ray ($20K–$100K/unit) and reactive symptom checks miss early coughs across multi-thousand-worker facilities and offices.',
+      solution:
+        'Continuous 60 m² passive monitoring detects cough direction of arrival in rooms up to 69 dB ambient noise for timely clinic referral.',
+      metricLabel: 'Effective Area',
+      metricValue: '60 m² / unit',
     },
     {
       id: 'transit',
-      venue: 'Public Transport',
-      problem: '[PLACEHOLDER: Ticket counters and enclosed waiting lounges handle rapid passenger turnover.]',
-      solution: '[PLACEHOLDER: Modular enclosure isolates the Raspberry Pi compute core and front display behind sealed vents.]',
-      metricLabel: 'Service Interval',
-      metricValue: '[PLACEHOLDER]',
+      venue: 'Public Transport & ACF',
+      problem:
+        'Molecular cartridges like GeneXpert ($7.97–$14.90/test) require lab staff and cannot continuously screen rapid passenger turnover.',
+      solution:
+        'Self-contained Raspberry Pi 5 edge inference screens at <$0.01 marginal cost per screening with zero personal media leaving the device.',
+      metricLabel: 'Clinical Dataset',
+      metricValue: '36,428 records',
     },
   ] as BusinessCard[],
 };
@@ -374,9 +382,8 @@ export const MAKING_CONTENT = {
       id: 'rig',
       stage: '2 · Skeletal Rig & Retargeting',
       title: 'CoughRig & Mixamo Walk Retargeting',
-      image: '/img/making/rig.png',
-      fallbackImage: '/img/making/rig-placeholder.svg',
-      alt: 'CoughRig armature bones and Mixamo walk retargeting setup',
+      image: '/img/making/rig.webp',
+      alt: 'CoughRig 29 deform bones rendered inside translucent low-poly character mesh',
       caption:
         'The animated character uses the CoughRig skeleton (deform bones). The walk cycle was retargeted from a Mixamo animation relative to rest poses, stripped of root forward drift, matched to room travel speed, and sequenced before the cough action in Blender NLA.',
     },
@@ -421,14 +428,15 @@ export const MAKING_CONTENT = {
 
 export const CREDITS_CONTENT = {
   eyebrow: 'Project Credits',
-  title: 'Course & Contact Information',
+  title: 'Course & UMKM Partner Information',
   fields: [
-    { label: 'Team Members', value: '[Team members]' },
-    { label: 'Course', value: '[Course name]' },
-    { label: 'Lecturer', value: '[Lecturer]' },
-    { label: 'Institution', value: '[Institution]' },
-    { label: 'Contact', value: '[Contact email]' },
+    { label: 'Team Members', value: 'Melvan, Steven, Adriel' },
+    { label: 'Course', value: 'Grafika Komputer (2026) — Final Project' },
+    { label: 'Lecturer', value: 'Wijayanti Nurul Khotimah, S.Kom., M.Sc., Ph.D.' },
+    { label: 'Institution', value: 'Institut Teknologi Sepuluh Nopember (ITS), Surabaya' },
+    { label: 'UMKM Partner', value: 'TBVector · DnP Lab ITS (lunaarafatul@gmail.com)' },
+    { label: 'Repository', value: 'github.com/Mechachungus/tbvector' },
   ],
   disclaimer:
-    'TBVector is a concept prototype developed for a computer graphics class project. Detection shown here is illustrative.',
+    'TBVector hardware and clinical research (RS UNAIR & RSUD Dungus Madiun, BRIN RIIM grant) belong to the TBVector team at DnP Lab ITS. This interactive 3D showcase was developed for Grafika Komputer 2026; simulated detection animations on this site are illustrative.',
 };

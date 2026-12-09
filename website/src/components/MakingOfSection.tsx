@@ -11,19 +11,12 @@ function clampSplit(val: number): number {
 }
 
 function MakingImage({ card }: { card: MakingCard }) {
-  const [src, setSrc] = useState(card.image);
-
   return (
     <img
-      src={src}
+      src={card.image}
       alt={card.alt}
       loading="lazy"
       className="making-card-img"
-      onError={() => {
-        if (card.fallbackImage && src !== card.fallbackImage) {
-          setSrc(card.fallbackImage);
-        }
-      }}
     />
   );
 }

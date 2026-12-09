@@ -13,9 +13,9 @@ npm run build    # type-checks with tsc -b and produces production bundle in dis
 npm run preview  # previews the production dist/ build locally
 ```
 
-## Editing Copy & Placeholders
+## Editing Copy
 
-All headings, descriptions, `[PLACEHOLDER]` explanations, customer venue cards, making-of captions, and footer credits live in one file:
+All headings, part explanations, deployment venue cards, making-of captions, and footer credits live in one file:
 
 - `src/content.ts`
 
@@ -23,11 +23,12 @@ Each part in `PARTS` includes a comment noting its original Indonesian object na
 
 ## Swapping Assets
 
-- **3D Model:** `public/models/tbvector.glb` (re-generated via `../master_output/export_tbvector_glb.py`). Expected part nodes: `part_05_arm_mount`, `part_06_top_cover`, `part_rpi`, `part_07_front_module`, `part_electronics`, `part_body`, `part_08_bottom_plate`, plus `section_05..08_shown/removed`.
+- **Device 3D Model:** `public/models/tbvector.glb` (re-generated via `../blender-scripts/export_tbvector_glb.py`). Expected part nodes: `part_05_arm_mount`, `part_06_top_cover`, `part_rpi`, `part_07_front_module`, `part_electronics`, `part_body`, `part_08_bottom_plate`, plus `section_05..08_shown/removed`.
+- **Interactive Scene 1 Room & Character:** `public/models/scene1-env.glb` and `public/models/scene1-env-meta.json` (re-generated via `../blender-scripts/export_scene1_env.py`).
+- **Cut-View Cameras:** `public/models/cut-cameras.json` (re-generated via `../blender-scripts/export_cut_cameras.py`).
 - **Decoders:** `public/draco/` (copied from `node_modules/three/examples/jsm/libs/draco/gltf/`). Zero runtime CDNs are used.
-- **Scene 1 Video & Poster:** `public/video/scene1.mp4`, `public/video/scene1.webm`, `public/video/scene1-poster.jpg`.
-- **Making-Of Rig Image:** Drop a Blender viewport capture named `rig.png` into `public/img/making/rig.png` — the gallery automatically loads `rig.png` and falls back to `public/img/making/rig-placeholder.svg` when absent, so no code changes are required.
-- **WebGL / Reduced-Motion Fallback:** `public/img/exploded-fallback.webp`.
+- **Making-Of Rig Image:** `public/img/making/rig.webp` (rendered from `lowpoly_dude_batuk.blend` via `../blender-scripts/render_making_stills.py`).
+- **WebGL / Fallback Assets:** `public/img/exploded-fallback.webp` and `public/video/scene1-poster.jpg`.
 
 ## Custom GLSL Shader
 

@@ -1,0 +1,47 @@
+{
+  "fps": 24,
+  "frameCount": 108,
+  "durationSeconds": 4.4583,
+  "coughDetectTimeSeconds": 2.3333,
+  "coughMouthPos": [
+    -0.0,
+    1.66769,
+    0.12504
+  ],
+  "defaultDeviceFrontPos": [
+    -0.60131,
+    1.5425,
+    0.50773
+  ],
+  "defaultDeviceYawDeg": 158.0,
+  "cameras": {
+    "wide": {
+      "position": [
+        2.15,
+        1.85,
+        1.75
+      ],
+      "target": [
+        0.74668,
+        1.44391,
+        0.10508
+      ],
+      "lens": 24.0
+    },
+    "cough": {
+      "position": [
+        1.45,
+        1.62,
+        0.4
+      ],
+      "target": [
+        -0.74813,
+        1.54464,
+        0.34976
+      ],
+      "lens": 35.0
+    }
+  },
+  "glbPath": "website/public/models/scene1-env.glb",
+  "glbBytes": 234856
+}

@@ -403,52 +403,94 @@ def render_device_wireframe(results):
 
 
 def test_rig_render_or_placeholder(results):
-    bpy.ops.wm.open_mainfile(filepath=DUDE_BLEND)
+    # Render genuine EEVEE CoughRig bone-mesh visualization from lowpoly_dude_batuk.blend
+    batuk_blend = os.path.join(ROOT, "lowpoly_dude_batuk.blend")
+    src_blend = batuk_blend if os.path.exists(batuk_blend) else DUDE_BLEND
+    bpy.ops.wm.open_mainfile(filepath=src_blend)
     scene = bpy.context.scene
-    rig = bpy.data.objects.get("CoughRig") or next((o for o in bpy.data.objects if o.type == "ARMATURE"), None)
-    if rig:
-        rig.show_in_front = True
-        scene.view_layers[0].objects.active = rig
+    scene.timeline_markers.clear()
 
-    error_msg = None
-    try:
-        scene.render.filepath = os.path.join(MAKING_DIR, "rig.webp")
-        scene.render.image_settings.media_type = "IMAGE"
-        scene.render.image_settings.file_format = "WEBP"
-        bpy.ops.render.opengl(write_still=True)
-        results["making_rig"] = {"status": "rendered", "path": config.repo_relpath(scene.render.filepath)}
-        return
-    except Exception as exc:
-        error_msg = str(exc)
+    crig = bpy.data.objects.get("CoughRig") or next(
+        (o for o in bpy.data.objects if o.type == "ARMATURE"), None
+    )
+    dude = bpy.data.objects.get("dude.002") or next(
+        (o for o in bpy.data.objects if o.type == "MESH"), None
+    )
+    if not crig or not dude:
+        raise RuntimeError("CoughRig or character mesh not found for rig.webp")
 
-    txt_path = os.path.join(MAKING_DIR, "rig-placeholder.txt")
-    with open(txt_path, "w", encoding="utf-8") as f:
-        f.write(
-            "[PLACEHOLDER: Character Rig Image]\n"
-            "Could not render armature bones in Blender headless (-b) mode.\n"
-            f"Blender error: {error_msg}\n"
-            "To replace manually: open lowpoly_dude_batuk.blend in Blender GUI, "
-            "frame CoughRig with bone shapes / Rigify controls visible in solid/wireframe viewport, "
-            "and save View -> Viewport Render Image (1600x900 WEBP) as rig.webp.\n"
+    set_clean_studio_world(scene, color=(0.86, 0.90, 0.89), strength=0.75)
+
+    # Translucent X-ray character shell so internal CoughRig skeleton reads crisply
+    shell_mat = bpy.data.materials.new("Rig_Shell_Mat")
+    shell_mat.use_nodes = True
+    bsdf = shell_mat.node_tree.nodes.get("Principled BSDF")
+    if bsdf:
+        bsdf.inputs["Base Color"].default_value = (0.64, 0.74, 0.75, 1.0)
+        bsdf.inputs["Roughness"].default_value = 0.72
+        if "Alpha" in bsdf.inputs:
+            bsdf.inputs["Alpha"].default_value = 0.28
+    shell_mat.blend_method = "BLEND"
+    dude.data.materials.clear()
+    dude.data.materials.append(shell_mat)
+
+    bone_mat = make_emissive_mat("Rig_Bone_Mat", (0.04, 0.56, 0.52), strength=0.42)
+    joint_mat = make_emissive_mat("Rig_Joint_Mat", (0.90, 0.34, 0.12), strength=0.65)
+
+    bpy.context.view_layer.update()
+    def_count = 0
+    for pb in crig.pose.bones:
+        if not pb.name.startswith("DEF-"):
+            continue
+        h_w = crig.matrix_world @ pb.head
+        t_w = crig.matrix_world @ pb.tail
+        vec = t_w - h_w
+        length = vec.length
+        if length < 0.005:
+            continue
+        def_count += 1
+        mid = (h_w + t_w) * 0.5
+        rot = vec.normalized().to_track_quat("Z", "Y").to_euler()
+        bpy.ops.mesh.primitive_cone_add(
+            vertices=4,
+            radius1=max(0.012, min(0.032, length * 0.18)),
+            radius2=0.004,
+            depth=length,
+            location=mid,
+            rotation=rot,
         )
+        bobj = bpy.context.active_object
+        bobj.data.materials.append(bone_mat)
 
-    svg_path = os.path.join(MAKING_DIR, "rig-placeholder.svg")
-    svg_content = """<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
-  <rect width="1600" height="900" fill="#ebf1ef"/>
-  <rect x="48" y="48" width="1504" height="804" rx="20" fill="none" stroke="#8aa39d" stroke-width="3" stroke-dasharray="14 10"/>
-  <text x="800" y="405" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="34" font-weight="600" fill="#13263e">[PLACEHOLDER] Character Rig Viewport Capture</text>
-  <text x="800" y="460" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="22" fill="#465e68">Headless Blender (-b) cannot invoke bpy.ops.render.opengl() without an OpenGL window context.</text>
-  <text x="800" y="505" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="20" fill="#5e7680">Replace with a GUI viewport capture of CoughRig (Rigify skeleton + Walk/Batuk NLA retargeting).</text>
-</svg>
-"""
-    with open(svg_path, "w", encoding="utf-8") as f:
-        f.write(svg_content)
+        bpy.ops.mesh.primitive_uv_sphere_add(
+            segments=10,
+            ring_count=6,
+            radius=0.013,
+            location=h_w,
+        )
+        jobj = bpy.context.active_object
+        jobj.data.materials.append(joint_mat)
 
+    mn, mx = world_bbox([dude])
+    center = (mn + mx) * 0.5
+    height = max(0.5, mx.z - mn.z)
+    add_studio_lights(center, radius=height * 0.95, intensity=0.85)
+
+    cam_rig = create_look_at_camera(
+        "Cam_CoughRig",
+        location=(center.x + height * 1.25, center.y - height * 2.05, center.z + height * 0.14),
+        target=(center.x, center.y, center.z),
+        lens=42.0,
+    )
+    scene.camera = cam_rig
+    out_rig = os.path.join(MAKING_DIR, "rig.webp")
+    configure_webp(scene, out_rig, samples=20)
+    bpy.ops.render.render(write_still=True)
     results["making_rig"] = {
-        "status": "placeholder",
-        "reason": error_msg,
-        "placeholder_txt": config.repo_relpath(txt_path),
-        "placeholder_svg": config.repo_relpath(svg_path),
+        "status": "rendered_eevee_skeleton",
+        "path": config.repo_relpath(out_rig),
+        "bytes": os.path.getsize(out_rig),
+        "bones_rendered": def_count,
     }
 
 

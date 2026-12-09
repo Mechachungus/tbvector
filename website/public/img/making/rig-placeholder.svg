@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
-  <rect width="1600" height="900" fill="#ebf1ef"/>
-  <rect x="48" y="48" width="1504" height="804" rx="20" fill="none" stroke="#8aa39d" stroke-width="3" stroke-dasharray="14 10"/>
-  <text x="800" y="405" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="34" font-weight="600" fill="#13263e">[PLACEHOLDER] Character Rig Viewport Capture</text>
-  <text x="800" y="460" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="22" fill="#465e68">Headless Blender (-b) cannot invoke bpy.ops.render.opengl() without an OpenGL window context.</text>
-  <text x="800" y="505" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="20" fill="#5e7680">Replace with a GUI viewport capture of CoughRig (Rigify skeleton + Walk/Batuk NLA retargeting).</text>
-</svg>

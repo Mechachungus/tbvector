@@ -1,5 +1,0 @@
-[PLACEHOLDER: Character Rig Image]
-Could not render armature bones in Blender headless (-b) mode.
-Blender error: Error: Cannot use OpenGL render in background mode (no opengl context)
-
-To replace manually: open lowpoly_dude_batuk.blend in Blender GUI, frame CoughRig with bone shapes / Rigify controls visible in solid/wireframe viewport, and save View -> Viewport Render Image (1600x900 WEBP) as rig.webp.
