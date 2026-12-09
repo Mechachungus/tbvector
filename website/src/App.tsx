@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { StickyHeader } from './components/StickyHeader';
 import { HeroSection } from './components/HeroSection';
 import { VideoSection } from './components/VideoSection';
+import { HowToUseSection } from './components/HowToUseSection';
 import { BusinessSection } from './components/BusinessSection';
 import { MakingOfSection } from './components/MakingOfSection';
 import { CreditsFooter } from './components/CreditsFooter';
@@ -26,6 +27,7 @@ export default function App() {
           <ScrollExplodeSection />
         </Suspense>
         <VideoSection />
+        <HowToUseSection />
         <Suspense fallback={<div className="section-pad container stage-loading">Loading 3D explorer…</div>}>
           <ExplorerSection />
         </Suspense>
