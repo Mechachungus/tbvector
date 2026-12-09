@@ -1,9 +1,10 @@
 """
-Render Scene 1 animation (frames 1-236) from master.blend (read-only) with Camera_1_Wide (1-129)
-and Camera_2_Cough (130-236), overriding Scene 2's Camera_3_Zoom marker and keeping the
-'Cough detected' badge visible through frame 236. Then freeze the last frame for 1.5s via
-ffmpeg tpad into scene1.mp4 and scene1.webm (under 2 MB each), plus scene1-poster.jpg.
-Also hides Hallway_Accent_Stripe in memory so no teal stripe tangents the man's shoulder at ~0:01.
+Render Scene 1 animation (frames 109-216, 4.5s at 24 fps) from master.blend (read-only) with
+Camera_1_Wide (109-129) and Camera_2_Cough (130-216), overriding Scene 2's Camera_3_Zoom marker
+and keeping the 'Cough detected' badge visible through frame 216. Then freeze the last frame
+for 1.0s via ffmpeg tpad into scene1.mp4 and scene1.webm (~5.5s total, under 2 MB each), plus
+scene1-poster.jpg at frame 170.
+Also hides Hallway_Accent_Stripe in memory so no teal stripe tangents the man's shoulder.
 Never saves over master.blend or any original file.
 """
 
@@ -22,11 +23,17 @@ import config
 ROOT = config.PROJECT_ROOT
 MASTER_BLEND = os.path.join(config.MASTER_OUTPUT_DIR, "master.blend")
 VIDEO_DIR = os.path.join(ROOT, "website", "public", "video")
-RAW_MP4_PATH = os.path.join(config.MASTER_OUTPUT_DIR, "_scene1_raw_1_236.mp4")
+RAW_MP4_PATH = os.path.join(config.MASTER_OUTPUT_DIR, "_scene1_raw_109_216.mp4")
 MP4_PATH = os.path.join(VIDEO_DIR, "scene1.mp4")
 WEBM_PATH = os.path.join(VIDEO_DIR, "scene1.webm")
 POSTER_PATH = os.path.join(VIDEO_DIR, "scene1-poster.jpg")
 REPORT_PATH = os.path.join(config.MASTER_OUTPUT_DIR, "scene1_video_report.json")
+
+START_FRAME = 109
+CUT_CAM2_FRAME = 130
+POSTER_FRAME = 170
+END_FRAME = 216
+HOLD_SECONDS = 1.0
 
 
 def iter_fcurves(action):
@@ -57,33 +64,56 @@ def trim_keyframes_after(obj, min_frame, data_paths=None):
         fc.update()
 
 
+def strip_jpeg_com_segments(path):
+    """Losslessly strip JPEG COM (0xFFFE) comment segments containing Blender local paths."""
+    with open(path, "rb") as f:
+        data = f.read()
+    if len(data) < 4 or data[:2] != b"\xFF\xD8":
+        return
+    out = bytearray(data[:2])
+    i = 2
+    while i < len(data) - 1:
+        if data[i] != 0xFF:
+            out.extend(data[i:])
+            break
+        marker = data[i + 1]
+        if marker == 0xDA:  # Start of Scan -> copy remainder untouched
+            out.extend(data[i:])
+            break
+        seg_len = int.from_bytes(data[i + 2 : i + 4], "big")
+        if marker != 0xFE:
+            out.extend(data[i : i + 2 + seg_len])
+        i += 2 + seg_len
+    with open(path, "wb") as f:
+        f.write(out)
+
+
 def main():
     os.makedirs(VIDEO_DIR, exist_ok=True)
     bpy.ops.wm.open_mainfile(filepath=MASTER_BLEND)
     scene = bpy.context.scene
 
-    # 1. Override timeline markers: ONLY Cam1_Wide (f1) and Cam2_Cough (f130)
+    # 1. Override timeline markers: ONLY Cam1_Wide (f109) and Cam2_Cough (f130)
     cam1 = bpy.data.objects.get("Camera_1_Wide")
     cam2 = bpy.data.objects.get("Camera_2_Cough")
     if not cam1 or not cam2:
         raise RuntimeError("Missing Camera_1_Wide or Camera_2_Cough in master.blend")
 
     scene.timeline_markers.clear()
-    m1 = scene.timeline_markers.new("Cam1_Wide", frame=1)
+    m1 = scene.timeline_markers.new("Cam1_Wide", frame=START_FRAME)
     m1.camera = cam1
-    m2 = scene.timeline_markers.new("Cam2_Cough", frame=130)
+    m2 = scene.timeline_markers.new("Cam2_Cough", frame=CUT_CAM2_FRAME)
     m2.camera = cam2
     scene.camera = cam1
 
-    # 2. Hide Hallway_Accent_Stripe in memory so it doesn't poke behind man's shoulder at ~0:01
+    # 2. Hide Hallway_Accent_Stripe in memory so it doesn't poke behind man's shoulder
     stripe = bpy.data.objects.get("Hallway_Accent_Stripe")
     if stripe:
         trim_keyframes_after(stripe, -999, {"hide_render", "hide_viewport"})
         stripe.hide_render = True
         stripe.hide_viewport = True
 
-    # 3. Keep Cough_Detected_Anchor + badge visible & full-scale through frame 236
-    #    (build_scene2.py shrank/hid it across frames 194..207 for Scene 2 zoom)
+    # 3. Keep Cough_Detected_Anchor + badge visible & full-scale through END_FRAME
     for name in ("Cough_Detected_Anchor", "Cough_Detected_Badge", "Text_Cough_Detected"):
         obj = bpy.data.objects.get(name)
         if obj:
@@ -91,7 +121,7 @@ def main():
             obj.hide_render = False
             obj.hide_viewport = False
 
-    # 4. Configure render engine & frames 1..236 (Scene 2 world/lights do not shift until 242)
+    # 4. Configure render engine & frames 109..216 (Scene 2 world/lights do not shift until 242)
     scene.render.engine = "BLENDER_EEVEE"
     scene.eevee.taa_render_samples = 16
     if hasattr(scene.eevee, "use_raytracing"):
@@ -102,8 +132,8 @@ def main():
     scene.render.resolution_percentage = 100
     scene.render.fps = 24
     scene.render.fps_base = 1.0
-    scene.frame_start = 1
-    scene.frame_end = 236
+    scene.frame_start = START_FRAME
+    scene.frame_end = END_FRAME
     scene.frame_step = 1
 
     img_settings = scene.render.image_settings
@@ -118,22 +148,23 @@ def main():
     scene.render.filepath = RAW_MP4_PATH
     scene.render.use_file_extension = False
 
-    print(f"Rendering Scene 1 frames 1..236 -> {RAW_MP4_PATH}")
+    print(f"Rendering Scene 1 frames {START_FRAME}..{END_FRAME} -> {RAW_MP4_PATH}")
     t0 = time.time()
     bpy.ops.render.render(animation=True)
     render_elapsed = time.time() - t0
     print(f"Blender animation finished in {render_elapsed:.2f}s")
 
-    # 5. Render poster still at frame 170 (badge + acoustic rings both clearly visible)
-    scene.frame_set(170)
+    # 5. Render poster still at detection moment (badge + acoustic rings visible)
+    scene.frame_set(POSTER_FRAME)
     scene.camera = cam2
     img_settings.media_type = "IMAGE"
     img_settings.file_format = "JPEG"
     img_settings.quality = 90
     scene.render.filepath = POSTER_PATH
     bpy.ops.render.render(write_still=True)
+    strip_jpeg_com_segments(POSTER_PATH)
 
-    # 6. Pad last frame (frame 236) by 1.5s using ffmpeg tpad into scene1.mp4 & scene1.webm
+    # 6. Pad last frame by HOLD_SECONDS using ffmpeg tpad into scene1.mp4 & scene1.webm
     mp4_cmd = [
         config.FFMPEG_EXE,
         "-y",
@@ -141,7 +172,7 @@ def main():
         RAW_MP4_PATH,
         "-an",
         "-vf",
-        "tpad=stop_mode=clone:stop_duration=1.5",
+        f"tpad=stop_mode=clone:stop_duration={HOLD_SECONDS}",
         "-c:v",
         "libx264",
         "-pix_fmt",
@@ -184,6 +215,8 @@ def main():
     if os.path.exists(RAW_MP4_PATH):
         os.remove(RAW_MP4_PATH)
 
+    rendered_seconds = (END_FRAME - START_FRAME + 1) / 24.0
+    total_seconds = round(rendered_seconds + HOLD_SECONDS, 2)
     report = {
         "mp4_path": config.repo_relpath(MP4_PATH),
         "mp4_bytes": os.path.getsize(MP4_PATH),
@@ -193,7 +226,8 @@ def main():
         "webm_path": config.repo_relpath(WEBM_PATH),
         "webm_bytes": os.path.getsize(WEBM_PATH),
         "webm_transcode_seconds": round(webm_elapsed, 2),
-        "frames": "1-236 + 1.5s tpad hold",
+        "frames": f"{START_FRAME}-{END_FRAME} + {HOLD_SECONDS:.1f}s tpad hold",
+        "duration_seconds": total_seconds,
         "markers": [(m.name, m.frame, m.camera.name) for m in scene.timeline_markers],
         "resolution": "1280x720",
         "fps": 24,

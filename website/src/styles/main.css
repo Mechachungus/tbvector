@@ -688,20 +688,36 @@ input:focus-visible {
   right: 12px;
   bottom: 12px;
   z-index: 10;
-  max-width: min(460px, calc(100% - 24px));
+  max-width: min(490px, calc(100% - 24px));
   padding: 10px 14px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.93);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(8px);
   border: 1px solid var(--border);
   box-shadow: 0 6px 20px rgba(16, 36, 56, 0.08);
   font-size: 0.84rem;
 }
 
+.caption-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .caption-card-head {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+}
+
+.btn-xs {
+  padding: 4px 10px;
+  min-height: 28px;
+  font-size: 0.76rem;
+  border-radius: 6px;
+  flex-shrink: 0;
 }
 
 .caption-dot {
@@ -712,10 +728,10 @@ input:focus-visible {
 }
 
 .explorer-caption-card p {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   color: var(--ink-muted);
   font-size: 0.8rem;
-  line-height: 1.4;
+  line-height: 1.42;
 }
 
 .explorer-control-bar {
@@ -730,6 +746,45 @@ input:focus-visible {
   max-width: 100%;
 }
 
+.explorer-mode-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.mode-switch {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-stage);
+  border: 1px solid var(--border);
+}
+
+.mode-switch-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.mode-switch-btn.is-active {
+  background: var(--ink);
+  color: #ffffff;
+}
+
 .cut-scroll-strip {
   display: flex;
   align-items: center;
@@ -742,7 +797,7 @@ input:focus-visible {
 
 .cut-pill {
   flex: 0 0 auto;
-  height: 34px;
+  min-height: 36px;
   padding: 0 12px;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -766,50 +821,6 @@ input:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-
-.btn-active-toggle {
-  background: #e6f4f2;
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-/* Small (16px) pulsing occluded 3D part pins */
-@keyframes hotspotPulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.38);
-  }
-  70% {
-    box-shadow: 0 0 0 7px rgba(15, 118, 110, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(15, 118, 110, 0);
-  }
-}
-
-.hotspot-pin {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid;
-  background: rgba(255, 255, 255, 0.94);
-  display: grid;
-  place-items: center;
-  padding: 0;
-  cursor: pointer;
-  animation: hotspotPulse 2.1s infinite;
-}
-
-.hotspot-pin.is-selected {
-  transform: scale(1.28);
-  animation: none;
-  box-shadow: 0 0 0 4px rgba(16, 36, 56, 0.2);
-}
-
-.hotspot-pin-core {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
 }
 
 .detected-badge-3d {
@@ -1193,7 +1204,14 @@ input:focus-visible {
   border-radius: var(--radius-md);
   overflow: hidden;
   border: 1px solid var(--border);
-  background: #dfe7e5;
+  background: #cbd6d4;
+  touch-action: pan-y;
+  user-select: none;
+  cursor: ew-resize;
+}
+
+.compare-viewport.is-dragging {
+  cursor: grabbing;
 }
 
 .compare-img,
@@ -1203,26 +1221,82 @@ input:focus-visible {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 .compare-divider {
   position: absolute;
   top: 0;
   bottom: 0;
+  width: 30px;
+  margin-left: -15px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.compare-divider::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
   width: 2px;
-  background: var(--accent);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(16, 36, 56, 0.32), 0 0 10px rgba(16, 36, 56, 0.22);
+}
+
+.compare-handle {
+  position: relative;
+  z-index: 2;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid rgba(16, 36, 56, 0.16);
+  background: #ffffff;
+  color: var(--ink);
+  box-shadow: 0 4px 16px rgba(16, 36, 56, 0.24);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: ew-resize;
+  touch-action: none;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.compare-handle:hover {
+  transform: scale(1.06);
+  box-shadow: 0 6px 20px rgba(16, 36, 56, 0.3);
+}
+
+.compare-handle:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .compare-tag {
   position: absolute;
   bottom: 12px;
+  z-index: 4;
   padding: 5px 10px;
   border-radius: 6px;
-  background: rgba(16, 36, 56, 0.8);
+  background: rgba(16, 36, 56, 0.84);
   color: #ffffff;
   font-size: 0.78rem;
   font-weight: 600;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.compare-tag.is-faded {
+  opacity: 0;
 }
 
 .tag-left {
@@ -1233,8 +1307,11 @@ input:focus-visible {
   right: 12px;
 }
 
-.compare-slider {
-  margin-top: 12px;
+.compare-hint {
+  margin: 10px 0 0;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+  text-align: center;
 }
 
 .making-grid {
@@ -1416,7 +1493,7 @@ input:focus-visible {
   }
 
   .explorer-canvas-area {
-    height: clamp(290px, 50svh, 400px);
+    height: clamp(270px, 47svh, 390px);
   }
 
   .explorer-caption-card {
@@ -1427,9 +1504,30 @@ input:focus-visible {
     padding: 8px 11px;
   }
 
+  .tap-interact-btn,
+  .exit-interact-btn {
+    min-height: 40px;
+    min-width: 40px;
+  }
+
   .explorer-control-bar {
     padding: 10px 12px;
     gap: 8px;
+  }
+
+  .explorer-mode-group {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 2px;
+    scrollbar-width: thin;
+  }
+
+  .mode-switch-btn,
+  .cut-pill,
+  .explorer-action-row .btn {
+    min-height: 40px;
   }
 
   .explorer-action-row {
@@ -1440,6 +1538,24 @@ input:focus-visible {
   .explorer-action-row .btn-primary,
   .explorer-action-row .btn-alert {
     flex: 1;
+  }
+
+  .compare-card {
+    padding: 14px;
+  }
+
+  .compare-tag {
+    bottom: 8px;
+    padding: 4px 7px;
+    font-size: 0.68rem;
+  }
+
+  .tag-left {
+    left: 8px;
+  }
+
+  .tag-right {
+    right: 8px;
   }
 
   .flow-strip,

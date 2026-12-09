@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { ThreeEvent, useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
-import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CROSS_SECTIONS, PARTS, PartNodeName } from '../content';
 import { createCoughRingMaterial } from '../shaders/coughRingShader';
@@ -9,6 +9,11 @@ const MODEL_URL = '/models/tbvector.glb';
 useGLTF.setDecoderPath('/draco/');
 
 export type SectionId = '05' | '06' | '07' | '08' | null;
+
+export interface PartBoundInfo {
+  center: [number, number, number];
+  radius: number;
+}
 
 interface ClonedMaterialMeta {
   mat: THREE.MeshStandardMaterial;
@@ -22,11 +27,15 @@ interface ClonedMaterialMeta {
 interface TBVectorStageModelProps {
   explodeProgress?: number; // 0..1
   focusedPartId?: PartNodeName | null;
+  isolatedPartId?: PartNodeName | null;
+  hoveredPartId?: PartNodeName | null;
   activeSection?: SectionId;
   sectionSlideProgress?: number; // 0..1
   coughActive?: boolean;
   coughProgress?: number; // 0..1
   onPartClick?: (partId: PartNodeName) => void;
+  onPartHover?: (partId: PartNodeName | null) => void;
+  onPartBoundsReady?: (bounds: Partial<Record<PartNodeName, PartBoundInfo>>) => void;
 }
 
 function easeOutCubic(x: number): number {
@@ -34,82 +43,175 @@ function easeOutCubic(x: number): number {
   return 1 - Math.pow(1 - c, 3);
 }
 
+function findOwnerPartId(obj: THREE.Object3D | null): PartNodeName | null {
+  let cur: THREE.Object3D | null = obj;
+  while (cur && !cur.name.startsWith('part_')) {
+    cur = cur.parent;
+  }
+  return cur && cur.name.startsWith('part_') ? (cur.name as PartNodeName) : null;
+}
+
+function createOutlineMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color('#0d9488') },
+      uOpacity: { value: 0.44 },
+      uThickness: { value: 0.0014 },
+    },
+    vertexShader: /* glsl */ `
+      uniform float uThickness;
+      void main() {
+        vec3 n = length(normal) > 0.0001 ? normalize(normal) : vec3(0.0, 1.0, 0.0);
+        vec3 displaced = position + n * uThickness;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(displaced, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      void main() {
+        gl_FragColor = vec4(uColor, uOpacity);
+      }
+    `,
+    side: THREE.BackSide,
+    transparent: true,
+    depthWrite: false,
+  });
+}
+
 export function TBVectorStageModel({
   explodeProgress = 0,
   focusedPartId = null,
+  isolatedPartId = null,
+  hoveredPartId = null,
   activeSection = null,
   sectionSlideProgress = 1,
   coughActive = false,
   coughProgress = 0,
   onPartClick,
+  onPartHover,
+  onPartBoundsReady,
 }: TBVectorStageModelProps) {
   const gltf = useGLTF(MODEL_URL);
   const groupRef = useRef<THREE.Group>(null);
   const ringMatRef = useRef<THREE.ShaderMaterial | null>(null);
 
-  const { clonedScene, nodeMap, basePosMap, partMaterials, ledMaterials, sectionRemovedMats } =
-    useMemo(() => {
-      const clone = gltf.scene.clone(true);
-      const nMap = new Map<string, THREE.Object3D>();
-      const bMap = new Map<string, THREE.Vector3>();
-      const pMats = new Map<string, ClonedMaterialMeta[]>();
-      const leds: ClonedMaterialMeta[] = [];
-      const remMats = new Map<string, THREE.MeshStandardMaterial[]>();
+  const {
+    clonedScene,
+    nodeMap,
+    basePosMap,
+    partMaterials,
+    ledMaterials,
+    sectionRemovedMats,
+    outlineMeshes,
+    outlineMaterial,
+    assembledBounds,
+  } = useMemo(() => {
+    const clone = gltf.scene.clone(true);
+    const nMap = new Map<string, THREE.Object3D>();
+    const bMap = new Map<string, THREE.Vector3>();
+    const pMats = new Map<string, ClonedMaterialMeta[]>();
+    const leds: ClonedMaterialMeta[] = [];
+    const remMats = new Map<string, THREE.MeshStandardMaterial[]>();
+    const partMeshes: Array<{ mesh: THREE.Mesh; partId: PartNodeName }> = [];
 
-      clone.traverse((obj) => {
-        if (obj.name) {
-          nMap.set(obj.name, obj);
-          bMap.set(obj.name, obj.position.clone());
-        }
-        if ((obj as THREE.Mesh).isMesh) {
-          const mesh = obj as THREE.Mesh;
-          const srcMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          const clonedMats = srcMats.map((src) => {
-            const m = src.clone() as THREE.MeshStandardMaterial;
-            const meta: ClonedMaterialMeta = {
-              mat: m,
-              baseColor: m.color ? m.color.clone() : new THREE.Color('#444444'),
-              baseEmissive: m.emissive ? m.emissive.clone() : new THREE.Color('#000000'),
-              baseEmissiveIntensity: m.emissiveIntensity ?? 1,
-              baseOpacity: m.opacity ?? 1,
-              baseTransparent: m.transparent ?? false,
-            };
-            if (m.name === '0,255,0' || m.name === '13,38,62') {
-              leds.push(meta);
-            }
-            return meta;
-          });
-
-          mesh.material = clonedMats.length === 1 ? clonedMats[0].mat : clonedMats.map((c) => c.mat);
-
-          // Find owning top-level node name (handles single or grouped glTF primitives)
-          let owner: THREE.Object3D | null = mesh;
-          while (owner && !owner.name.startsWith('part_') && !owner.name.startsWith('section_')) {
-            owner = owner.parent;
+    clone.traverse((obj) => {
+      if (obj.name) {
+        nMap.set(obj.name, obj);
+        bMap.set(obj.name, obj.position.clone());
+      }
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        const srcMats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        const clonedMats = srcMats.map((src) => {
+          const m = src.clone() as THREE.MeshStandardMaterial;
+          const meta: ClonedMaterialMeta = {
+            mat: m,
+            baseColor: m.color ? m.color.clone() : new THREE.Color('#444444'),
+            baseEmissive: m.emissive ? m.emissive.clone() : new THREE.Color('#000000'),
+            baseEmissiveIntensity: m.emissiveIntensity ?? 1,
+            baseOpacity: m.opacity ?? 1,
+            baseTransparent: m.transparent ?? false,
+          };
+          if (m.name === '0,255,0' || m.name === '13,38,62') {
+            leds.push(meta);
           }
-          const ownerName = owner?.name || mesh.name;
-          if (ownerName) {
-            const arr = pMats.get(ownerName) || [];
-            arr.push(...clonedMats);
-            pMats.set(ownerName, arr);
-            if (ownerName.endsWith('_removed')) {
-              const rArr = remMats.get(ownerName) || [];
-              rArr.push(...clonedMats.map((c) => c.mat));
-              remMats.set(ownerName, rArr);
-            }
+          return meta;
+        });
+
+        mesh.material = clonedMats.length === 1 ? clonedMats[0].mat : clonedMats.map((c) => c.mat);
+
+        // Find owning top-level node name (handles single or grouped glTF primitives)
+        let owner: THREE.Object3D | null = mesh;
+        while (owner && !owner.name.startsWith('part_') && !owner.name.startsWith('section_')) {
+          owner = owner.parent;
+        }
+        const ownerName = owner?.name || mesh.name;
+        if (ownerName) {
+          const arr = pMats.get(ownerName) || [];
+          arr.push(...clonedMats);
+          pMats.set(ownerName, arr);
+          if (ownerName.startsWith('part_')) {
+            partMeshes.push({ mesh, partId: ownerName as PartNodeName });
+          }
+          if (ownerName.endsWith('_removed')) {
+            const rArr = remMats.get(ownerName) || [];
+            rArr.push(...clonedMats.map((c) => c.mat));
+            remMats.set(ownerName, rArr);
           }
         }
-      });
+      }
+    });
 
-      return {
-        clonedScene: clone,
-        nodeMap: nMap,
-        basePosMap: bMap,
-        partMaterials: pMats,
-        ledMaterials: leds,
-        sectionRemovedMats: remMats,
+    // Attach lightweight BackSide outline shells for Explorer part isolation
+    const outMat = createOutlineMaterial();
+    const outMap = new Map<PartNodeName, THREE.Mesh[]>();
+    for (const { mesh, partId } of partMeshes) {
+      const shell = new THREE.Mesh(mesh.geometry, outMat);
+      shell.visible = false;
+      shell.raycast = () => {};
+      mesh.add(shell);
+      const list = outMap.get(partId) || [];
+      list.push(shell);
+      outMap.set(partId, list);
+    }
+
+    // Measure assembled world bounds of each part for Explorer isolation camera framing
+    clone.updateMatrixWorld(true);
+    const bounds: Partial<Record<PartNodeName, PartBoundInfo>> = {};
+    const box = new THREE.Box3();
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    for (const part of PARTS) {
+      const obj = nMap.get(part.id);
+      if (!obj) continue;
+      box.setFromObject(obj);
+      box.getCenter(center);
+      box.getSize(size);
+      bounds[part.id] = {
+        center: [center.x, center.y, center.z],
+        radius: Math.max(0.03, size.length() * 0.5),
       };
-    }, [gltf.scene]);
+    }
+
+    return {
+      clonedScene: clone,
+      nodeMap: nMap,
+      basePosMap: bMap,
+      partMaterials: pMats,
+      ledMaterials: leds,
+      sectionRemovedMats: remMats,
+      outlineMeshes: outMap,
+      outlineMaterial: outMat,
+      assembledBounds: bounds,
+    };
+  }, [gltf.scene]);
+
+  useEffect(() => {
+    if (onPartBoundsReady) {
+      onPartBoundsReady(assembledBounds);
+    }
+  }, [assembledBounds, onPartBoundsReady]);
 
   const ringMaterial = useMemo(() => {
     const m = createCoughRingMaterial();
@@ -122,11 +224,12 @@ export function TBVectorStageModel({
       for (const list of partMaterials.values()) {
         list.forEach((meta) => meta.mat.dispose());
       }
+      outlineMaterial.dispose();
       ringMaterial.dispose();
     };
-  }, [partMaterials, ringMaterial]);
+  }, [partMaterials, outlineMaterial, ringMaterial]);
 
-  // Apply assembly/explosion offsets, cross-section node swaps, dimming, and LED state
+  // Apply assembly/explosion offsets, cross-section swaps, ghosting, outlines, and LED state
   useEffect(() => {
     const activeSecSpec = activeSection
       ? CROSS_SECTIONS.find((s) => s.id === activeSection) || null
@@ -175,7 +278,7 @@ export function TBVectorStageModel({
       }
     });
 
-    // 3. Apply active cross-section node replacements & slide-away removed half
+    // 3. Apply active cross-section node replacements & slide-away removed half (stays visible at ~10% ghost)
     if (activeSecSpec) {
       for (const hiddenPart of activeSecSpec.replacesNodes) {
         const pObj = nodeMap.get(hiddenPart);
@@ -189,7 +292,7 @@ export function TBVectorStageModel({
       const remBase = basePosMap.get(activeSecSpec.removedNode);
       if (remObj && remBase) {
         const slide = easeOutCubic(sectionSlideProgress);
-        remObj.visible = sectionSlideProgress < 0.96;
+        remObj.visible = true;
         remObj.position.set(
           remBase.x + activeSecSpec.removedSlide[0] * slide,
           remBase.y + activeSecSpec.removedSlide[1] * slide,
@@ -198,20 +301,35 @@ export function TBVectorStageModel({
         const mats = sectionRemovedMats.get(activeSecSpec.removedNode) || [];
         mats.forEach((m) => {
           m.transparent = true;
-          m.opacity = Math.max(0, 1 - slide * 1.15);
+          m.depthWrite = false;
+          m.opacity = 1 - 0.9 * slide; // Settles at 0.10 ghost opacity
         });
       }
     }
 
-    // 4. Focus highlighting / dimming during Scroll Tour
+    // 4. Scroll-tour focus dimming, Explorer part isolation (12% ghost + outline), and hover highlight
     PARTS.forEach((part) => {
       const metas = partMaterials.get(part.id) || [];
-      const isDimmed = focusedPartId !== null && focusedPartId !== part.id;
-      const isFocused = focusedPartId === part.id;
+      const shells = outlineMeshes.get(part.id) || [];
+
+      const isIsolated = isolatedPartId === part.id;
+      const isGhostOther = isolatedPartId !== null && isolatedPartId !== part.id;
+      const isTourDimmed =
+        isolatedPartId === null && focusedPartId !== null && focusedPartId !== part.id;
+      const isTourFocused = focusedPartId === part.id;
+      const isHovered = hoveredPartId === part.id && !isIsolated;
+
+      shells.forEach((sh) => {
+        sh.visible = isIsolated;
+      });
 
       metas.forEach((meta) => {
         const isDisplayOrLed = meta.mat.name === '0,255,0' || meta.mat.name === '13,38,62';
-        if (isDimmed) {
+        if (isGhostOther) {
+          meta.mat.transparent = true;
+          meta.mat.opacity = 0.12;
+          meta.mat.depthWrite = false;
+        } else if (isTourDimmed) {
           meta.mat.transparent = true;
           meta.mat.opacity = 0.24;
           meta.mat.depthWrite = false;
@@ -220,9 +338,18 @@ export function TBVectorStageModel({
           meta.mat.opacity = meta.baseOpacity;
           meta.mat.depthWrite = true;
         }
+
         if (!isDisplayOrLed) {
-          meta.mat.emissive.copy(isFocused ? new THREE.Color('#0f766e') : meta.baseEmissive);
-          meta.mat.emissiveIntensity = isFocused ? 0.14 : meta.baseEmissiveIntensity;
+          if (isHovered) {
+            meta.mat.emissive.set('#14b8a6');
+            meta.mat.emissiveIntensity = 0.22;
+          } else if (isIsolated || isTourFocused) {
+            meta.mat.emissive.set('#0f766e');
+            meta.mat.emissiveIntensity = 0.14;
+          } else {
+            meta.mat.emissive.copy(meta.baseEmissive);
+            meta.mat.emissiveIntensity = meta.baseEmissiveIntensity;
+          }
         }
       });
     });
@@ -245,8 +372,11 @@ export function TBVectorStageModel({
     partMaterials,
     ledMaterials,
     sectionRemovedMats,
+    outlineMeshes,
     explodeProgress,
     focusedPartId,
+    isolatedPartId,
+    hoveredPartId,
     activeSection,
     sectionSlideProgress,
     coughActive,
@@ -264,15 +394,25 @@ export function TBVectorStageModel({
     <group ref={groupRef}>
       <primitive
         object={clonedScene}
-        onClick={(e: { stopPropagation: () => void; object: THREE.Object3D }) => {
-          if (!onPartClick) return;
-          let cur: THREE.Object3D | null = e.object;
-          while (cur && !cur.name.startsWith('part_')) {
-            cur = cur.parent;
-          }
-          if (cur && cur.name.startsWith('part_')) {
+        onPointerOver={(e: ThreeEvent<PointerEvent>) => {
+          if (!onPartHover) return;
+          const partId = findOwnerPartId(e.object);
+          if (partId) {
             e.stopPropagation();
-            onPartClick(cur.name as PartNodeName);
+            onPartHover(partId);
+          }
+        }}
+        onPointerOut={(e: ThreeEvent<PointerEvent>) => {
+          if (!onPartHover) return;
+          e.stopPropagation();
+          onPartHover(null);
+        }}
+        onClick={(e: ThreeEvent<MouseEvent>) => {
+          if (!onPartClick || e.delta > 5) return;
+          const partId = findOwnerPartId(e.object);
+          if (partId) {
+            e.stopPropagation();
+            onPartClick(partId);
           }
         }}
       />

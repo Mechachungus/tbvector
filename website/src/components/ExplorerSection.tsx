@@ -8,7 +8,6 @@ import {
   EXPLORER_CONTENT,
   PARTS,
   PartNodeName,
-  PartSpec,
 } from '../content';
 import {
   useInView,
@@ -17,66 +16,25 @@ import {
   useWebGLSupport,
 } from '../hooks/useEnvironmentChecks';
 import { StudioLighting } from './StudioLighting';
-import { SectionId, TBVectorStageModel } from './TBVectorStageModel';
+import { PartBoundInfo, SectionId, TBVectorStageModel } from './TBVectorStageModel';
 
 const DEFAULT_CAM_POS: [number, number, number] = [0.27, 0.14, 0.40];
 const DEFAULT_CAM_TARGET: [number, number, number] = [0.01, 0.01, 0.04];
 
-interface OccludedHotspotProps {
-  part: PartSpec;
-  isSelected: boolean;
-  onSelect: (id: PartNodeName) => void;
-}
+type ExplorerMode = 'parts' | 'cuts';
 
-/**
- * Small (14-18px) pulsing 3D part pin that raycasts from camera to point
- * and hides cleanly when occluded by opaque TBVector meshes.
- */
-function OccludedHotspot({ part, isSelected, onSelect }: OccludedHotspotProps) {
-  const { camera, scene } = useThree();
-  const [occluded, setOccluded] = useState(false);
-  const raycaster = useMemo(() => new THREE.Raycaster(), []);
-  const targetVec = useMemo(() => new THREE.Vector3(...part.hotspotWorldPos), [part.hotspotWorldPos]);
-  const dirVec = useMemo(() => new THREE.Vector3(), []);
-
-  useFrame(() => {
-    dirVec.subVectors(targetVec, camera.position);
-    const distToPoint = dirVec.length();
-    if (distToPoint < 0.001) return;
-    dirVec.normalize();
-
-    raycaster.set(camera.position, dirVec);
-    raycaster.far = distToPoint - 0.012;
-    const hits = raycaster.intersectObjects(scene.children, true);
-    const blocked = hits.some((h) => {
-      const m = h.object as THREE.Mesh;
-      return m.isMesh && m.visible && !(m.material as THREE.Material)?.transparent;
-    });
-
-    if (blocked !== occluded) {
-      setOccluded(blocked);
-    }
-  });
-
-  if (occluded && !isSelected) return null;
-
-  return (
-    <Html position={part.hotspotWorldPos} center distanceFactor={0.55}>
-      <button
-        type="button"
-        className={`hotspot-pin ${isSelected ? 'is-selected' : ''}`}
-        style={{ borderColor: part.badgeColor }}
-        aria-label={`${part.stepNumber}. ${part.title}`}
-        aria-pressed={isSelected}
-        onClick={(e) => {
-          e.stopPropagation();
-          onSelect(part.id);
-        }}
-      >
-        <span className="hotspot-pin-core" style={{ backgroundColor: part.badgeColor }} />
-      </button>
-    </Html>
-  );
+interface CutCameraData {
+  fovDeg: number;
+  sections: Partial<
+    Record<
+      '05' | '06' | '07' | '08',
+      {
+        sourceCamera: string;
+        position: [number, number, number];
+        target: [number, number, number];
+      }
+    >
+  >;
 }
 
 interface CameraControllerProps {
@@ -131,10 +89,10 @@ function ExplorerCameraController({
       enablePan={false}
       enableDamping
       dampingFactor={0.08}
-      minDistance={0.16}
+      minDistance={0.14}
       maxDistance={0.85}
-      minPolarAngle={0.18}
-      maxPolarAngle={Math.PI * 0.78}
+      minPolarAngle={0.14}
+      maxPolarAngle={Math.PI * 0.86}
       target={DEFAULT_CAM_TARGET}
       onStart={() => {
         isTransitioning.current = false;
@@ -150,10 +108,13 @@ export function ExplorerSection() {
   const reducedMotion = usePrefersReducedMotion();
   const isMobile = useIsMobile();
 
+  const [mode, setMode] = useState<ExplorerMode>('parts');
+  const [isolatedPartId, setIsolatedPartId] = useState<PartNodeName | null>(null);
+  const [hoveredPartId, setHoveredPartId] = useState<PartNodeName | null>(null);
   const [activeSection, setActiveSection] = useState<SectionId>(null);
   const [sectionSlideProgress, setSectionSlideProgress] = useState(0);
-  const [showHotspots, setShowHotspots] = useState(false);
-  const [selectedPartId, setSelectedPartId] = useState<PartNodeName | null>(null);
+  const [partBounds, setPartBounds] = useState<Partial<Record<PartNodeName, PartBoundInfo>>>({});
+  const [cutCameras, setCutCameras] = useState<CutCameraData | null>(null);
 
   const [coughActive, setCoughActive] = useState(false);
   const [coughProgress, setCoughProgress] = useState(0);
@@ -166,6 +127,36 @@ export function ExplorerSection() {
   const [presetPos, setPresetPos] = useState<[number, number, number]>(DEFAULT_CAM_POS);
   const [presetTarget, setPresetTarget] = useState<[number, number, number]>(DEFAULT_CAM_TARGET);
   const [presetTrigger, setPresetTrigger] = useState(0);
+
+  // Load exported Cam_Irisan_05..08 GLB camera coordinates from public/models/cut-cameras.json
+  useEffect(() => {
+    let active = true;
+    fetch('/models/cut-cameras.json')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: CutCameraData | null) => {
+        if (active && data?.sections) {
+          setCutCameras(data);
+        }
+      })
+      .catch(() => {
+        // Falls back cleanly to CROSS_SECTIONS cameraPos/cameraTarget in content.ts
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Sync pointer cursor on desktop hover in Parts mode
+  useEffect(() => {
+    if (mode === 'parts' && hoveredPartId && !isMobile) {
+      document.body.style.cursor = 'pointer';
+    } else {
+      document.body.style.cursor = '';
+    }
+    return () => {
+      document.body.style.cursor = '';
+    };
+  }, [mode, hoveredPartId, isMobile]);
 
   // Track Ctrl/Cmd key on desktop so Ctrl/Cmd+wheel zooms without requiring prior click
   useEffect(() => {
@@ -198,7 +189,7 @@ export function ExplorerSection() {
     return () => document.removeEventListener('pointerdown', onDocDown);
   }, [desktopEngaged]);
 
-  // Animate removed half sliding away when a cross-section is chosen
+  // Animate removed half sliding away to faint 10% ghost when a cross-section is chosen
   useEffect(() => {
     if (!activeSection) {
       setSectionSlideProgress(0);
@@ -244,59 +235,147 @@ export function ExplorerSection() {
     return () => cancelAnimationFrame(raf);
   }, [coughActive]);
 
-  const handleSelectSection = useCallback((id: SectionId) => {
-    setSelectedPartId(null);
-    setActiveSection(id);
-    if (id === null) {
-      setPresetPos(DEFAULT_CAM_POS);
-      setPresetTarget(DEFAULT_CAM_TARGET);
-      setPresetTrigger((n) => n + 1);
-      return;
-    }
-    const spec = CROSS_SECTIONS.find((s) => s.id === id);
-    if (spec) {
-      setPresetPos(spec.cameraPos);
-      setPresetTarget(spec.cameraTarget);
-      setPresetTrigger((n) => n + 1);
-    }
-  }, []);
-
-  const handleReset = useCallback(() => {
-    setActiveSection(null);
-    setSelectedPartId(null);
-    setCoughActive(false);
-    setCoughProgress(0);
+  const easeToDefaultCamera = useCallback(() => {
     setPresetPos(DEFAULT_CAM_POS);
     setPresetTarget(DEFAULT_CAM_TARGET);
     setPresetTrigger((n) => n + 1);
   }, []);
 
+  const handleSelectMode = useCallback(
+    (nextMode: ExplorerMode) => {
+      if (nextMode === mode) return;
+      setMode(nextMode);
+      setHoveredPartId(null);
+      setIsolatedPartId(null);
+      setActiveSection(null);
+      easeToDefaultCamera();
+    },
+    [mode, easeToDefaultCamera]
+  );
+
+  const handleIsolatePart = useCallback(
+    (id: PartNodeName | null) => {
+      if (id === null) {
+        setIsolatedPartId(null);
+        easeToDefaultCamera();
+        return;
+      }
+      setCoughActive(false);
+      setIsolatedPartId(id);
+
+      const b = partBounds[id];
+      const tgt = b ? b.center : DEFAULT_CAM_TARGET;
+      const radius = b ? b.radius : 0.08;
+      // Frame isolated part from a clear 3/4 view scaled to its bounds
+      const viewDir = new THREE.Vector3(0.56, 0.32, 0.76).normalize();
+      if (id === 'part_08_bottom_plate' || id === 'part_electronics') {
+        viewDir.set(0.52, -0.34, 0.78).normalize();
+      } else if (id === 'part_07_front_module') {
+        viewDir.set(0.32, 0.14, 0.94).normalize();
+      }
+      const mobileScale = isMobile ? 1.25 : 1.0;
+      const dist = Math.max(0.22, radius * 2.85 * mobileScale);
+      const pos: [number, number, number] = [
+        tgt[0] + viewDir.x * dist,
+        tgt[1] + viewDir.y * dist,
+        tgt[2] + viewDir.z * dist,
+      ];
+      setPresetTarget(tgt);
+      setPresetPos(pos);
+      setPresetTrigger((n) => n + 1);
+    },
+    [partBounds, isMobile, easeToDefaultCamera]
+  );
+
+  const handleSelectSection = useCallback(
+    (id: '05' | '06' | '07' | '08') => {
+      setMode('cuts');
+      setIsolatedPartId(null);
+      setHoveredPartId(null);
+      setCoughActive(false);
+      setActiveSection(id);
+
+      const exported = cutCameras?.sections?.[id];
+      const fallback = CROSS_SECTIONS.find((s) => s.id === id);
+      const rawPos = exported?.position || fallback?.cameraPos || DEFAULT_CAM_POS;
+      const rawTgt = exported?.target || fallback?.cameraTarget || DEFAULT_CAM_TARGET;
+
+      // On narrow mobile screens, pull back slightly along the exact same viewing ray
+      if (isMobile) {
+        const dir = new THREE.Vector3(
+          rawPos[0] - rawTgt[0],
+          rawPos[1] - rawTgt[1],
+          rawPos[2] - rawTgt[2]
+        ).multiplyScalar(1.22);
+        setPresetPos([rawTgt[0] + dir.x, rawTgt[1] + dir.y, rawTgt[2] + dir.z]);
+      } else {
+        setPresetPos(rawPos);
+      }
+      setPresetTarget(rawTgt);
+      setPresetTrigger((n) => n + 1);
+    },
+    [cutCameras, isMobile]
+  );
+
+  const handleBackToFull = useCallback(() => {
+    setMode('parts');
+    setActiveSection(null);
+    setIsolatedPartId(null);
+    setHoveredPartId(null);
+    easeToDefaultCamera();
+  }, [easeToDefaultCamera]);
+
+  const handleSimulateCough = useCallback(() => {
+    // Reset to full unselected device first, then play cough animation
+    setMode('parts');
+    setActiveSection(null);
+    setIsolatedPartId(null);
+    setHoveredPartId(null);
+    easeToDefaultCamera();
+    setCoughActive(true);
+  }, [easeToDefaultCamera]);
+
+  const handleReset = useCallback(() => {
+    setMode('parts');
+    setActiveSection(null);
+    setIsolatedPartId(null);
+    setHoveredPartId(null);
+    setCoughActive(false);
+    setCoughProgress(0);
+    easeToDefaultCamera();
+  }, [easeToDefaultCamera]);
+
   const activeSecSpec = activeSection
     ? CROSS_SECTIONS.find((s) => s.id === activeSection) || null
     : null;
-  const hiddenBySection = new Set<PartNodeName>(activeSecSpec ? activeSecSpec.replacesNodes : []);
-  const selectedPart = selectedPartId ? PARTS.find((p) => p.id === selectedPartId) || null : null;
+  const isolatedPart = isolatedPartId ? PARTS.find((p) => p.id === isolatedPartId) || null : null;
 
   const orbitEnabled = isMobile ? touchInteractive : true;
   const zoomEnabled = isMobile ? touchInteractive : desktopEngaged || ctrlPressed;
 
-  // Determine what to display in the single clamped bottom caption area
-  let captionTitle = 'Full Assembly';
-  let captionText = EXPLORER_CONTENT.defaultCaption;
+  // Build caption state for clamped caption card inside canvas
+  let captionTitle = 'Parts Mode';
+  let captionText = EXPLORER_CONTENT.partsDefaultCaption;
   let captionColor: string | null = null;
 
-  if (selectedPart) {
-    captionTitle = `${selectedPart.stepNumber}. ${selectedPart.title}`;
-    captionText = selectedPart.description;
-    captionColor = selectedPart.badgeColor;
-  } else if (activeSecSpec) {
-    captionTitle = activeSecSpec.title;
-    captionText = activeSecSpec.description;
-    captionColor = activeSecSpec.accentColor;
-  } else if (coughActive) {
+  if (coughActive) {
     captionTitle = EXPLORER_CONTENT.detectedBadge;
     captionText = EXPLORER_CONTENT.simulationBadge;
     captionColor = '#dc2626';
+  } else if (mode === 'parts') {
+    if (isolatedPart) {
+      captionTitle = `${isolatedPart.stepNumber}. ${isolatedPart.title}`;
+      captionText = isolatedPart.description;
+      captionColor = isolatedPart.badgeColor;
+    }
+  } else {
+    captionTitle = 'Cut Views Mode';
+    captionText = EXPLORER_CONTENT.cutViewsDefaultCaption;
+    if (activeSecSpec) {
+      captionTitle = `Cut view: ${activeSecSpec.buttonLabel}`;
+      captionText = `${EXPLORER_CONTENT.cutViewNote} ${activeSecSpec.description}`;
+      captionColor = activeSecSpec.accentColor;
+    }
   }
 
   return (
@@ -339,6 +418,11 @@ export function ExplorerSection() {
                   dpr={[1, isMobile ? 1.5 : 2]}
                   camera={{ position: DEFAULT_CAM_POS, fov: 38, near: 0.01, far: 15 }}
                   gl={{ antialias: true }}
+                  onPointerMissed={() => {
+                    if (mode === 'parts' && isolatedPartId) {
+                      handleIsolatePart(null);
+                    }
+                  }}
                 >
                   <color attach="background" args={['#edf3f1']} />
                   <StudioLighting shadowY={-0.125} shadowScale={0.85} />
@@ -351,30 +435,20 @@ export function ExplorerSection() {
                   />
                   <TBVectorStageModel
                     explodeProgress={0}
-                    activeSection={activeSection}
+                    isolatedPartId={mode === 'parts' ? isolatedPartId : null}
+                    hoveredPartId={mode === 'parts' && !isMobile ? hoveredPartId : null}
+                    activeSection={mode === 'cuts' ? activeSection : null}
                     sectionSlideProgress={sectionSlideProgress}
                     coughActive={coughActive}
                     coughProgress={coughProgress}
-                    onPartClick={(pid) => {
-                      if (!showHotspots) return;
-                      setSelectedPartId((cur) => (cur === pid ? null : pid));
-                    }}
+                    onPartClick={
+                      mode === 'parts'
+                        ? (pid) => handleIsolatePart(isolatedPartId === pid ? null : pid)
+                        : undefined
+                    }
+                    onPartHover={mode === 'parts' && !isMobile ? setHoveredPartId : undefined}
+                    onPartBoundsReady={setPartBounds}
                   />
-
-                  {showHotspots &&
-                    PARTS.map((part) => {
-                      if (hiddenBySection.has(part.id)) return null;
-                      return (
-                        <OccludedHotspot
-                          key={part.id}
-                          part={part}
-                          isSelected={selectedPartId === part.id}
-                          onSelect={(pid) =>
-                            setSelectedPartId((cur) => (cur === pid ? null : pid))
-                          }
-                        />
-                      );
-                    })}
 
                   {coughActive && (
                     <Html position={[0.014, 0.045, 0.145]} center distanceFactor={0.55}>
@@ -419,68 +493,98 @@ export function ExplorerSection() {
 
             {/* Clamped Caption Card inside bottom of canvas area */}
             <div className="explorer-caption-card" role="status" aria-live="polite">
-              <div className="caption-card-head">
-                {captionColor && (
-                  <span className="caption-dot" style={{ backgroundColor: captionColor }} aria-hidden="true" />
+              <div className="caption-card-top">
+                <div className="caption-card-head">
+                  {captionColor && (
+                    <span className="caption-dot" style={{ backgroundColor: captionColor }} aria-hidden="true" />
+                  )}
+                  <strong>{captionTitle}</strong>
+                </div>
+                {mode === 'parts' && isolatedPart && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs"
+                    onClick={() => handleIsolatePart(null)}
+                  >
+                    Show all
+                  </button>
                 )}
-                <strong>{captionTitle}</strong>
+                {mode === 'cuts' && activeSecSpec && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs"
+                    onClick={handleBackToFull}
+                  >
+                    Back to full
+                  </button>
+                )}
               </div>
               <p>{captionText}</p>
             </div>
           </div>
 
-          {/* Compact bottom control bar (always visible alongside canvas on mobile & desktop) */}
+          {/* Compact bottom control bar (mode switch + context controls + cough/reset) */}
           <div className="explorer-control-bar" aria-label="Explorer controls">
-            <div className="cut-scroll-strip" role="group" aria-label="Cross-section selector">
-              <button
-                type="button"
-                className={`cut-pill ${activeSection === null ? 'is-active' : ''}`}
-                onClick={() => handleSelectSection(null)}
-              >
-                Full
-              </button>
-              {CROSS_SECTIONS.map((sec) => {
-                const isActive = activeSection === sec.id;
-                return (
-                  <button
-                    key={sec.id}
-                    type="button"
-                    className={`cut-pill ${isActive ? 'is-active' : ''}`}
-                    style={
-                      isActive
-                        ? { backgroundColor: sec.accentColor, borderColor: sec.accentColor, color: '#fff' }
-                        : undefined
-                    }
-                    onClick={() => handleSelectSection(isActive ? null : sec.id)}
-                  >
-                    {sec.buttonLabel}
-                  </button>
-                );
-              })}
+            <div className="explorer-mode-group">
+              <div className="mode-switch" role="group" aria-label="Explorer mode">
+                <button
+                  type="button"
+                  className={`mode-switch-btn ${mode === 'parts' ? 'is-active' : ''}`}
+                  aria-pressed={mode === 'parts'}
+                  onClick={() => handleSelectMode('parts')}
+                >
+                  Parts
+                </button>
+                <button
+                  type="button"
+                  className={`mode-switch-btn ${mode === 'cuts' ? 'is-active' : ''}`}
+                  aria-pressed={mode === 'cuts'}
+                  onClick={() => handleSelectMode('cuts')}
+                >
+                  Cut views
+                </button>
+              </div>
+
+              {mode === 'cuts' && (
+                <div className="cut-scroll-strip" role="group" aria-label="Cross-section cuts">
+                  {CROSS_SECTIONS.map((sec) => {
+                    const isActive = activeSection === sec.id;
+                    return (
+                      <button
+                        key={sec.id}
+                        type="button"
+                        className={`cut-pill ${isActive ? 'is-active' : ''}`}
+                        aria-pressed={isActive}
+                        style={
+                          isActive
+                            ? { backgroundColor: sec.accentColor, borderColor: sec.accentColor, color: '#fff' }
+                            : undefined
+                        }
+                        onClick={() => handleSelectSection(sec.id)}
+                      >
+                        {sec.buttonLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="explorer-action-row">
-              <button
-                type="button"
-                className={`btn btn-sm ${showHotspots ? 'btn-active-toggle' : 'btn-ghost'}`}
-                aria-pressed={showHotspots}
-                onClick={() => {
-                  setShowHotspots((v) => {
-                    if (v) setSelectedPartId(null);
-                    return !v;
-                  });
-                }}
-              >
-                {showHotspots ? 'Hide parts' : 'Show parts'}
-              </button>
+              {mode === 'parts' && isolatedPart && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => handleIsolatePart(null)}
+                >
+                  Show all
+                </button>
+              )}
 
               <button
                 type="button"
                 className={`btn btn-sm ${coughActive ? 'btn-alert' : 'btn-primary'}`}
-                onClick={() => {
-                  if (activeSection) setActiveSection(null);
-                  setCoughActive(true);
-                }}
+                onClick={handleSimulateCough}
               >
                 {coughActive ? EXPLORER_CONTENT.detectedBadge : 'Simulate a cough'}
               </button>

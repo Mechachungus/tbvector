@@ -1,10 +1,18 @@
 {
   "shaded_path": "website/public/img/making/exploded-shaded.webp",
-  "shaded_bytes": 16326,
+  "shaded_bytes": 15756,
   "wire_path": "website/public/img/making/exploded-wire.webp",
-  "wire_bytes": 22416,
+  "wire_bytes": 31836,
   "raw_part_polys": 193072,
   "camera": "Camera_3_Zoom",
   "frame": 334,
-  "resolution": "1600x900"
+  "resolution": "1600x900",
+  "ndc_x": [
+    0.351,
+    0.649
+  ],
+  "ndc_y": [
+    0.064,
+    0.936
+  ]
 }

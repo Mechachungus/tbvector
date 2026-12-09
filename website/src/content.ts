@@ -223,9 +223,9 @@ export const VIDEO_SECTION_CONTENT = {
   title: 'See It in Action',
   badge: 'Concept animation',
   caption:
-    '[PLACEHOLDER: Brief context describing the clinic reception walkthrough and cough detection cue shown in Scene 1.]',
+    'A focused 5.5-second clip from Scene 1: a visitor finishes approaching the partition, coughs beside TBVector, and triggers the detection indicator.',
   transcript:
-    'Transcript: A visitor walks across a bright reception room toward a glass partition where TBVector is mounted. After pausing and coughing beside the unit, concentric visual rings expand from the cough toward the front display, the LED shifts from green to red, and a "Cough detected" indicator stays visible.',
+    'Transcript: Mid-walk across a bright reception room, a visitor approaches a glass partition where TBVector is mounted. They pause and cough beside the unit as concentric acoustic rings travel toward the front display, the LED shifts from green to red, and a "Cough detected" indicator stays readable.',
 };
 
 export interface HowToStep {
@@ -274,12 +274,14 @@ export const HOW_TO_USE_CONTENT = {
 
 export const EXPLORER_CONTENT = {
   eyebrow: 'Try It Yourself',
-  title: 'Inspect Internal Cuts & Cough Cue',
+  title: 'Inspect Parts & Cut Views',
   subtitle:
-    'Slice into any of the four cross-sections, toggle part pins on the exterior, or trigger an illustrative cough simulation.',
+    'Tap any part on the model to isolate it, switch to Cut views to slice inside, or trigger an illustrative cough cue.',
   simulationBadge: 'Concept animation, not a live detection',
   detectedBadge: 'Cough detected',
-  defaultCaption: 'Select a cross-section below or toggle "Show parts" to inspect individual components.',
+  partsDefaultCaption: 'Tap any part to isolate it.',
+  cutViewsDefaultCaption: 'Choose a cut to see inside the device.',
+  cutViewNote: 'The near half is sliced away to show the inside.',
 };
 
 export interface BusinessCard {
@@ -356,7 +358,8 @@ export const MAKING_CONTENT = {
     'Every visual on this page comes directly from our Blender production pipeline and real-time Three.js WebGL renderer.',
   comparisonTitle: 'CAD Wireframe vs. Shaded Exploded Assembly',
   comparisonCaption:
-    'Drag to compare the original un-decimated parts (193,072 polygons) against the shaded EEVEE render from the exact same camera, matching the 1.26 MB optimized GLB used in the live 3D viewer.',
+    'Compare the centered un-decimated CAD wireframe (193,072 polygons) against the idle-state EEVEE render from the exact same camera.',
+  comparisonDragHint: 'Drag the handle to compare.',
   cards: [
     {
       id: 'man-wireframe',

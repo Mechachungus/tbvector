@@ -12,10 +12,12 @@ interface StudioLightingProps {
 export function StudioLighting({ shadowY = -0.115, shadowScale = 0.75 }: StudioLightingProps) {
   return (
     <>
-      <ambientLight intensity={0.45} color="#f3f8f7" />
+      <ambientLight intensity={0.48} color="#f3f8f7" />
+      <hemisphereLight args={['#f4fbf9', '#cbd8d6', 0.88]} />
       <directionalLight position={[1.4, 1.8, 1.6]} intensity={1.55} color="#ffffff" />
-      <directionalLight position={[-1.5, 0.8, 1.1]} intensity={0.75} color="#d8f0ec" />
+      <directionalLight position={[-1.5, 0.8, 1.1]} intensity={0.78} color="#d8f0ec" />
       <directionalLight position={[0.2, 1.1, -1.5]} intensity={0.85} color="#e7f7f5" />
+      <directionalLight position={[0.1, -1.5, 0.7]} intensity={0.55} color="#dcebe8" />
 
       <Environment resolution={128} frames={1}>
         <Lightformer

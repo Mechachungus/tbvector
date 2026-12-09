@@ -1,13 +1,16 @@
 """
 Render matched before/after exploded comparison stills from master.blend (read-only):
-  - img/making/exploded-shaded.webp (EEVEE shaded, frame 334, Camera_3_Zoom, 1600x900)
-  - img/making/exploded-wire.webp   (Same camera/frame/background, un-decimated 193,072 polys wireframe)
-Never modifies master.blend or any original file.
+  - img/making/exploded-shaded.webp (EEVEE shaded, idle green display/LED, frame 334, 1600x900)
+  - img/making/exploded-wire.webp   (Same camera/frame/resolution/background, thick dark wireframe)
+Both images are framed identically with the exploded stack horizontally centered and filling ~87%
+of frame height. Never modifies master.blend or any original file.
 """
 
 import json
 import os
 import bpy
+from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Vector
 
 import sys
 _SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -70,7 +73,7 @@ def make_flat_mat(name, color, roughness=0.65):
     return mat
 
 
-def make_emissive_mat(name, color, strength=0.35):
+def make_emissive_mat(name, color, strength=0.14):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -81,6 +84,83 @@ def make_emissive_mat(name, color, strength=0.35):
     em.inputs["Strength"].default_value = strength
     nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
     return mat
+
+
+def set_idle_green_device_state():
+    """Force front display ('13,38,62'), status LED ('0,255,0'), and point light back to green idle."""
+    green_rgba = (0.04, 0.90, 0.20, 1.0)
+    green_emit = (0.02, 0.85, 0.18, 1.0)
+    display_base = (0.015, 0.12, 0.08, 1.0)
+    display_emit = (0.01, 0.35, 0.14, 1.0)
+
+    for mat_name, base_col, emit_col, emit_str in (
+        ("0,255,0", green_rgba, green_emit, 2.2),
+        ("13,38,62", display_base, display_emit, 0.45),
+    ):
+        mat = bpy.data.materials.get(mat_name)
+        if not mat or not mat.node_tree:
+            continue
+        if mat.node_tree.animation_data:
+            mat.node_tree.animation_data_clear()
+        if mat.animation_data:
+            mat.animation_data_clear()
+        bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if bsdf:
+            bsdf.inputs["Base Color"].default_value = base_col
+            bsdf.inputs["Emission Color"].default_value = emit_col
+            bsdf.inputs["Emission Strength"].default_value = emit_str
+
+    status_light = bpy.data.objects.get("TBVector_Status_Light")
+    if status_light and status_light.data:
+        if status_light.data.animation_data:
+            status_light.data.animation_data_clear()
+        status_light.data.color = (0.05, 1.0, 0.25)
+        status_light.data.energy = 0.25
+
+
+def center_and_fit_camera(scene, cam_obj, parts, target_height_frac=0.87):
+    """Keep cam_obj's exact orientation, adjusting only distance & lens shift so parts sit centered at 87% height."""
+    deps = bpy.context.evaluated_depsgraph_get()
+    world_pts = []
+    for obj in parts:
+        eo = obj.evaluated_get(deps)
+        mesh = eo.to_mesh()
+        m = eo.matrix_world
+        step = max(1, len(mesh.vertices) // 600)
+        for idx in range(0, len(mesh.vertices), step):
+            world_pts.append(m @ mesh.vertices[idx].co)
+        eo.to_mesh_clear()
+
+    def measure_ndc():
+        xs, ys = [], []
+        for p in world_pts:
+            co = world_to_camera_view(scene, cam_obj, p)
+            xs.append(co.x)
+            ys.append(co.y)
+        return min(xs), max(xs), min(ys), max(ys)
+
+    aspect = 16.0 / 9.0
+    fwd = (cam_obj.matrix_world.to_3x3() @ Vector((0.0, 0.0, -1.0))).normalized()
+    mean_pt = sum(world_pts, Vector((0.0, 0.0, 0.0))) / len(world_pts)
+
+    # First scale camera distance along its forward ray so height fills ~87% of frame
+    _, _, y0, y1 = measure_ndc()
+    cur_h = max(0.05, y1 - y0)
+    cur_dist = (mean_pt - cam_obj.location).length
+    desired_dist = cur_dist * (cur_h / target_height_frac)
+    cam_obj.location = mean_pt - fwd * desired_dist
+    bpy.context.view_layer.update()
+
+    # Then adjust camera shift_x / shift_y (pure framing shift) to center NDC X and Y at 0.500
+    for _ in range(3):
+        x0, x1, y0, y1 = measure_ndc()
+        cx = 0.5 * (x0 + x1)
+        cy = 0.5 * (y0 + y1)
+        cam_obj.data.shift_x += cx - 0.5
+        cam_obj.data.shift_y += (cy - 0.5) / aspect
+        bpy.context.view_layer.update()
+
+    return measure_ndc()
 
 
 def main():
@@ -95,22 +175,34 @@ def main():
         raise RuntimeError("Camera_3_Zoom not found in master.blend")
     scene.camera = cam3
 
+    # Clear camera location/shift animations so our centered framing sticks cleanly
+    if cam3.animation_data:
+        cam3.animation_data_clear()
+    if cam3.data.animation_data:
+        cam3.data.animation_data_clear()
+
     # Remove all callout labels so geometry is completely unobstructed
     for obj in list(bpy.data.objects):
         if obj.name.startswith("Label_"):
             bpy.data.objects.remove(obj, do_unlink=True)
 
-    # Identical plain background for both shaded and wireframe images
+    parts = [bpy.data.objects[n] for n in PART_NAMES if n in bpy.data.objects]
+
+    # Set idle green display/LED state and identical plain background
+    set_idle_green_device_state()
     set_plain_bg(scene, color=(0.79, 0.85, 0.84), strength=0.95)
+    configure_webp(scene, OUT_SHADED, samples=24)
+
+    # Center horizontally and fill ~87% of image height
+    x0, x1, y0, y1 = center_and_fit_camera(scene, cam3, parts, target_height_frac=0.87)
+    print(f"Framed NDC bounds: x=[{x0:.3f}, {x1:.3f}] y=[{y0:.3f}, {y1:.3f}]")
 
     # 1. Shaded render (EEVEE)
-    configure_webp(scene, OUT_SHADED, samples=24)
     bpy.ops.render.render(write_still=True)
 
     # 2. Wireframe render from the EXACT same camera, frame, resolution & plain background
-    parts = [bpy.data.objects[n] for n in PART_NAMES if n in bpy.data.objects]
-    clay_mat = make_flat_mat("WireCompare_Clay", (0.76, 0.82, 0.81), roughness=0.7)
-    wire_mat = make_emissive_mat("WireCompare_Edge", (0.06, 0.14, 0.18), strength=0.35)
+    clay_mat = make_flat_mat("WireCompare_Clay", (0.86, 0.90, 0.89), roughness=0.72)
+    wire_mat = make_emissive_mat("WireCompare_Edge", (0.04, 0.11, 0.15), strength=0.12)
 
     poly_sum = 0
     for obj in parts:
@@ -127,9 +219,9 @@ def main():
         wire_obj.data.materials.clear()
         wire_obj.data.materials.append(wire_mat)
         mod = wire_obj.modifiers.new("WireEdge", type="WIREFRAME")
-        # Master.blend parts carry scale 0.001 (mm->m), so 0.32 in local mm = 0.32 mm wire
-        mod.thickness = 0.32
-        mod.offset = 0.02
+        # 0.65 mm thick edges read crisply on 1600x900 and mobile viewports
+        mod.thickness = 0.65
+        mod.offset = 0.03
         mod.use_replace = True
         mod.use_even_offset = False
 
@@ -145,6 +237,8 @@ def main():
         "camera": cam3.name,
         "frame": 334,
         "resolution": "1600x900",
+        "ndc_x": [round(x0, 3), round(x1, 3)],
+        "ndc_y": [round(y0, 3), round(y1, 3)],
     }
     with open(REPORT_PATH, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
