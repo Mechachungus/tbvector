@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Html, OrbitControls, useGLTF } from '@react-three/drei';
+import { Environment, Html, Lightformer, OrbitControls, useGLTF } from '@react-three/drei';
 import { SkeletonUtils } from 'three-stdlib';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
@@ -138,7 +138,9 @@ function computeDetectionMetrics(devPos: [number, number, number], devYawDeg: nu
 }
 
 /**
- * Custom 1.0 m × 90° (quarter-circle) horizontal sector + subtle 3D cone wedge facing +Z.
+ * Smooth closed 3D volumetric quarter-circle detection cone (1.0 m radius, 90° horizontal span).
+ * Single continuous outer shell (top slope, bottom slope, curved 1 m outer wall, ±45° side walls)
+ * with no internal dividing sheets, plus a crisp perimeter arc outline.
  */
 function DetectionCone({
   color,
@@ -147,15 +149,14 @@ function DetectionCone({
   color: string;
   opacity: number;
 }) {
-  const { wedgeGeo, arcLineGeo } = useMemo(() => {
-    const segs = 28;
+  const { volumeGeo, outlineGeo } = useMemo(() => {
+    const segs = 32;
     const halfRad = THREE.MathUtils.degToRad(CONE_HALF_ANGLE_DEG);
-    const vHalfRad = THREE.MathUtils.degToRad(18);
-    const topY = Math.tan(vHalfRad) * CONE_RADIUS_M;
-    const botY = -Math.tan(vHalfRad) * CONE_RADIUS_M;
+    const halfH = 0.24; // Subtle ±0.24 m vertical spread at 1.0 m range
+    const halfApex = 0.025; // Clean 5 cm origin mouth height at front sensor
 
-    const wedgePos: number[] = [];
-    const arcPts: THREE.Vector3[] = [new THREE.Vector3(0, 0, 0)];
+    const pos: number[] = [];
+    const perimPts: THREE.Vector3[] = [new THREE.Vector3(0, 0, 0)];
 
     for (let i = 0; i < segs; i++) {
       const a0 = -halfRad + (i / segs) * (2 * halfRad);
@@ -165,35 +166,49 @@ function DetectionCone({
       const x1 = CONE_RADIUS_M * Math.sin(a1);
       const z1 = CONE_RADIUS_M * Math.cos(a1);
 
-      // Mid-plane horizontal quarter-circle sector
-      wedgePos.push(0, 0, 0, x0, 0, z0, x1, 0, z1);
-      // Sloped upper & lower cone faces for 3D readability from any POV
-      wedgePos.push(0, 0, 0, x0, topY, z0, x1, topY, z1);
-      wedgePos.push(0, 0, 0, x1, botY, z1, x0, botY, z0);
+      // Top cone surface
+      pos.push(0, halfApex, 0, x0, halfH, z0, x1, halfH, z1);
+      // Bottom cone surface
+      pos.push(0, -halfApex, 0, x1, -halfH, z1, x0, -halfH, z0);
+      // Outer curved 1.0 m cylindrical arc wall
+      pos.push(x0, halfH, z0, x0, -halfH, z0, x1, -halfH, z1);
+      pos.push(x0, halfH, z0, x1, -halfH, z1, x1, halfH, z1);
 
-      if (i === 0) arcPts.push(new THREE.Vector3(x0, 0, z0));
-      arcPts.push(new THREE.Vector3(x1, 0, z1));
+      if (i === 0) perimPts.push(new THREE.Vector3(x0, 0, z0));
+      perimPts.push(new THREE.Vector3(x1, 0, z1));
     }
-    arcPts.push(new THREE.Vector3(0, 0, 0));
+    perimPts.push(new THREE.Vector3(0, 0, 0));
 
-    const wGeo = new THREE.BufferGeometry();
-    wGeo.setAttribute('position', new THREE.Float32BufferAttribute(wedgePos, 3));
-    wGeo.computeVertexNormals();
+    // Left (-45°) and right (+45°) radial side walls closing the wedge
+    const lx = CONE_RADIUS_M * Math.sin(-halfRad);
+    const lz = CONE_RADIUS_M * Math.cos(-halfRad);
+    const rx = CONE_RADIUS_M * Math.sin(halfRad);
+    const rz = CONE_RADIUS_M * Math.cos(halfRad);
 
-    const lGeo = new THREE.BufferGeometry().setFromPoints(arcPts);
-    return { wedgeGeo: wGeo, arcLineGeo: lGeo };
+    pos.push(0, halfApex, 0, 0, -halfApex, 0, lx, -halfH, lz);
+    pos.push(0, halfApex, 0, lx, -halfH, lz, lx, halfH, lz);
+
+    pos.push(0, halfApex, 0, rx, -halfH, rz, 0, -halfApex, 0);
+    pos.push(0, halfApex, 0, rx, halfH, rz, rx, -halfH, rz);
+
+    const vGeo = new THREE.BufferGeometry();
+    vGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    vGeo.computeVertexNormals();
+
+    const lGeo = new THREE.BufferGeometry().setFromPoints(perimPts);
+    return { volumeGeo: vGeo, outlineGeo: lGeo };
   }, []);
 
   useEffect(() => {
     return () => {
-      wedgeGeo.dispose();
-      arcLineGeo.dispose();
+      volumeGeo.dispose();
+      outlineGeo.dispose();
     };
-  }, [wedgeGeo, arcLineGeo]);
+  }, [volumeGeo, outlineGeo]);
 
   return (
     <group>
-      <mesh geometry={wedgeGeo} renderOrder={2}>
+      <mesh geometry={volumeGeo} renderOrder={2}>
         <meshBasicMaterial
           color={color}
           transparent
@@ -202,8 +217,8 @@ function DetectionCone({
           depthWrite={false}
         />
       </mesh>
-      <lineLoop geometry={arcLineGeo}>
-        <lineBasicMaterial color={color} transparent opacity={Math.min(0.9, opacity * 3.2)} />
+      <lineLoop geometry={outlineGeo}>
+        <lineBasicMaterial color={color} transparent opacity={Math.min(0.85, opacity * 4.5)} />
       </lineLoop>
     </group>
   );
@@ -246,6 +261,9 @@ function Scene1Content({
   const envScene = useMemo(() => {
     const clone = SkeletonUtils.clone(gltf.scene);
     clone.traverse((obj) => {
+      if ((obj as THREE.SkinnedMesh).isSkinnedMesh) {
+        obj.frustumCulled = false;
+      }
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -265,7 +283,8 @@ function Scene1Content({
   useEffect(() => {
     const mixer = new THREE.AnimationMixer(envScene);
     mixerRef.current = mixer;
-    const clip = gltf.animations[0];
+    const clip =
+      gltf.animations.find((a) => a.name === 'Scene1_WalkAndCough') || gltf.animations[0];
     if (clip) {
       const act = mixer.clipAction(clip);
       act.setLoop(THREE.LoopOnce, 1);
@@ -340,11 +359,31 @@ function Scene1Content({
   const { inZone } = computeDetectionMetrics(devPos, devYawDeg);
   const coneColor =
     coughStatus === 'detected' ? '#dc2626' : inZone ? '#0d9488' : '#64748b';
-  const coneOpacity = coughStatus === 'detected' ? 0.24 : inZone ? 0.17 : 0.11;
+  const coneOpacity = coughStatus === 'detected' ? 0.19 : inZone ? 0.13 : 0.08;
 
   return (
     <>
       <color attach="background" args={[lp.bg]} />
+
+      {/* Self-hosted procedural reflections so dark hardware & character read clearly */}
+      <Environment resolution={64} frames={1}>
+        <Lightformer
+          form="rect"
+          intensity={1.6}
+          color="#ffffff"
+          position={[0, 3.5, 1.0]}
+          rotation={[Math.PI / 2, 0, 0]}
+          scale={[6, 6, 1]}
+        />
+        <Lightformer
+          form="rect"
+          intensity={1.1}
+          color="#e4f3f0"
+          position={[2.5, 1.5, 1.5]}
+          rotation={[0, -Math.PI / 2, 0]}
+          scale={[4, 3, 1]}
+        />
+      </Environment>
 
       {/* Customizable Clinic Lighting Rig */}
       <ambientLight intensity={lp.ambientBase * fillScale} color={lp.ambientColor} />

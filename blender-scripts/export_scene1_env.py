@@ -153,6 +153,40 @@ def main():
         if not in_keep or obj.name in remove_names or obj.type in ("LIGHT", "CAMERA", "FONT"):
             bpy.data.objects.remove(obj, do_unlink=True)
 
+    # Apply Mirror modifier on dude.002 (keeping Armature modifier intact so full symmetric mesh exports)
+    dude = bpy.data.objects.get("dude.002")
+    if dude:
+        bpy.ops.object.select_all(action="DESELECT")
+        dude.select_set(True)
+        bpy.context.view_layer.objects.active = dude
+        for mod in list(dude.modifiers):
+            if mod.type == "MIRROR":
+                bpy.ops.object.modifier_apply(modifier=mod.name)
+
+        # Clean duplicate Material Output / Diffuse BSDF nodes on character materials so colors export accurately
+        for slot in dude.material_slots:
+            mat = slot.material
+            if not mat or not mat.node_tree:
+                continue
+            nt = mat.node_tree
+            bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if not bsdf:
+                continue
+            base_rgba = tuple(bsdf.inputs["Base Color"].default_value)
+            rough = float(bsdf.inputs["Roughness"].default_value) if "Roughness" in bsdf.inputs else 0.55
+            nt.nodes.clear()
+            out_node = nt.nodes.new("ShaderNodeOutputMaterial")
+            new_bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+            new_bsdf.inputs["Base Color"].default_value = base_rgba
+            new_bsdf.inputs["Roughness"].default_value = rough
+            new_bsdf.inputs["Metallic"].default_value = 0.0
+            nt.links.new(new_bsdf.outputs["BSDF"], out_node.inputs["Surface"])
+
+    # Remove all other actions (Walk, Batuk, Mixamo, RootMotion) so ONLY Scene1_WalkAndCough exports
+    for act in list(bpy.data.actions):
+        if act != baked_act:
+            bpy.data.actions.remove(act, do_unlink=True)
+
     # Make glass materials clean glTF BLEND transparent
     for mat_name in ("Mat_Glass", "Mat_Glass_Clean", "Mat_Window_Glass", "Mat_Reception_Glass"):
         make_gltf_glass(mat_name)
@@ -174,7 +208,7 @@ def main():
         export_yup=True,
         export_apply=False,
         export_animations=True,
-        export_bake_animation=False,
+        export_bake_animation=True,
         export_materials="EXPORT",
         export_draco_mesh_compression_enable=True,
         export_draco_mesh_compression_level=6,
