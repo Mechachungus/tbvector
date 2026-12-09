@@ -48,6 +48,7 @@ export const SITE_META = {
     { label: 'Overview', href: '#hero' },
     { label: 'Architecture', href: '#explode' },
     { label: 'Demo Clip', href: '#demo' },
+    { label: 'How to Use', href: '#how-to-use' },
     { label: '3D Explorer', href: '#explorer' },
     { label: 'Use Cases', href: '#business' },
     { label: 'Making Of', href: '#making' },
@@ -225,6 +226,50 @@ export const VIDEO_SECTION_CONTENT = {
     '[PLACEHOLDER: Brief context describing the clinic reception walkthrough and cough detection cue shown in Scene 1.]',
   transcript:
     'Transcript: A visitor walks across a bright reception room toward a glass partition where TBVector is mounted. After pausing and coughing beside the unit, concentric visual rings expand from the cough toward the front display, the LED shifts from green to red, and a "Cough detected" indicator stays visible.',
+};
+
+export interface HowToStep {
+  id: 'instruct' | 'cough' | 'result';
+  step: string;
+  actor: string;
+  title: string;
+  detail: string;
+}
+
+export const HOW_TO_USE_CONTENT = {
+  eyebrow: 'How to Use',
+  title: 'How a Screening Works',
+  subtitle:
+    'A medical professional guides every screening. The patient only needs to cough once into the device.',
+  badge: 'Concept workflow',
+  steps: [
+    {
+      id: 'instruct',
+      step: '01',
+      actor: 'Medical professional',
+      title: 'Explain what to do',
+      detail:
+        'A medical professional stands with the patient at the device and explains the steps: where to stand, which way to face, and when to cough.',
+    },
+    {
+      id: 'cough',
+      step: '02',
+      actor: 'Professional & patient',
+      title: 'Step back, then cough',
+      detail:
+        'The professional steps about one metre away from the device. The patient then coughs into the front of the device.',
+    },
+    {
+      id: 'result',
+      step: '03',
+      actor: 'TBVector',
+      title: 'Read the result',
+      detail:
+        'TBVector picks up the cough and shows whether it found signs of tuberculosis: green for no signs of TB, red for possible TB.',
+    },
+  ] as HowToStep[],
+  note:
+    'TBVector is a screening concept, not a diagnosis. A red result means the patient should have a confirmatory TB test.',
 };
 
 export const EXPLORER_CONTENT = {
